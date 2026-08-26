@@ -7,7 +7,7 @@
 }
 
 body {
-  background-color: #0b0b0b;
+  background-color: #000000;
   font-family: 'Inter', sans-serif;
 }
 
@@ -56,7 +56,6 @@ body {
 .nav .barra {
   color: #555555;
   font-size: 16px;
-  user-select: none;
 }
 
 .botao-header {
@@ -75,4 +74,102 @@ body {
 .botao-header:hover {
   background-color: #e6c200;
   transform: scale(1.03);
+}
+
+.banner-principal {
+  width: 100%;
+  min-height: 800px;
+  padding-top: 120px;
+  padding-bottom: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #000000;
+  position: relative;
+  overflow: hidden;
+}
+
+.banner-conteudo {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 40px;
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  align-items: center;
+  gap: 40px;
+}
+
+.caixa-texto {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.tag-destaque {
+  color: #ffd700;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  margin-bottom: 12px;
+}
+
+.titulo-banner {
+  color: #ffffff;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 84px;
+  line-height: 0.9;
+  letter-spacing: 2px;
+  margin-bottom: 20px;
+}
+
+.faixa-slogan {
+  background-color: #ffd700;
+  color: #0b0b0b;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 26px;
+  letter-spacing: 1px;
+  padding: 8px 16px;
+  margin-bottom: 24px;
+  font-weight: bold;
+}
+
+.texto-descricao {
+  color: #cccccc;
+  font-size: 16px;
+  line-height: 1.6;
+  max-width: 500px;
+  margin-bottom: 36px;
+}
+
+.botao-principal {
+  background-color: #ffd700;
+  color: #0b0b0b;
+  text-decoration: none;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 24px;
+  letter-spacing: 1.5px;
+  padding: 16px 36px;
+  border-radius: 8px;
+  box-shadow: 0 0 25px rgba(255, 215, 0, 0.3);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.botao-principal:hover {
+  background-color: #e6c200;
+  transform: translateY(-3px);
+  box-shadow: 0 0 35px rgba(255, 215, 0, 0.5);
+}
+
+.caixa-imagem {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.imagem-latas {
+  width: 100%;
+  max-width: 600px;
+  height: auto;
 }
