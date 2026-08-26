@@ -227,3 +227,98 @@ body {
   margin-top: 28px;
   padding-left: 50px;
 }
+
+.secao-inscricao {
+  width: 100%;
+  background-color: #ffd700;
+  padding: 70px 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.container-inscricao {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.titulo-inscricao {
+  color: #000000;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 48px;
+  letter-spacing: 1px;
+  margin-bottom: 24px;
+}
+
+.formulario-inscricao {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  text-align: left;
+}
+
+.campo-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.campo-form label {
+  color: #000000;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.campo-form input {
+  width: 100%;
+  padding: 14px 16px;
+  background-color: #1e1e1e;
+  border: 1px solid #1e1e1e;
+  border-radius: 6px;
+  color: #ffffff;
+  font-family: 'Inter', sans-serif;
+  font-size: 15px;
+  outline: none;
+}
+
+.campo-form input::placeholder {
+  color: #777777;
+}
+
+.campo-form input:focus {
+  border-color: #000000;
+}
+
+.botao-confirmar {
+  width: 100%;
+  padding: 14px;
+  background-color: #000000;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 24px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: background-color 0.2s ease;
+}
+
+.botao-confirmar:hover {
+  background-color: #222222;
+}
+
+.termos-texto {
+  color: #000000;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 18px;
+}
+
+.termos-texto a {
+  color: #000000;
+  text-decoration: underline;
+  font-weight: 600;
+}
