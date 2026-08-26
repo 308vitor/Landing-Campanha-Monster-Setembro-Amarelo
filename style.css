@@ -173,3 +173,57 @@ body {
   max-width: 600px;
   height: auto;
 }
+
+.secao-detalhes {
+  width: 100%;
+  padding: 80px 40px;
+  background-color: #0e0e0e;
+}
+
+.container-detalhes {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 60px;
+}
+
+.coluna-detalhes {
+  flex: 1;
+}
+
+.titulo-coluna {
+  color: #ffffff;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 42px;
+  line-height: 1.05;
+  margin-bottom: 30px;
+  max-width: 320px;
+}
+
+.item-detalhe {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.icone-detalhe {
+  width: 50px;
+  
+  margin-top: 2px;
+}
+
+.item-detalhe p {
+  color: #cccccc;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.texto-final-coluna {
+  color: #cccccc;
+  font-size: 15px;
+  line-height: 1.5;
+  margin-top: 28px;
+  padding-left: 50px;
+}
