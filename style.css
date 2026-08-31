@@ -322,3 +322,79 @@ body {
   text-decoration: underline;
   font-weight: 600;
 }
+
+.rodape {
+  width: 100%;
+  background-color: #000000;
+  border-top: 4px solid #ffd700;
+  padding: 40px 30px 30px 30px;
+}
+
+.container-rodape {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.caixa-cvv {
+  text-align: center;
+  margin-bottom: 40px;
+}
+
+.caixa-cvv h3 {
+  color: #ffffff;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 28px;
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+
+.caixa-cvv p {
+  color: #cccccc;
+  font-size: 14px;
+}
+
+.caixa-cvv a {
+  color: #e6c200;
+  text-decoration: underline;
+  font-weight: 600;
+}
+
+.inferior-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.links-termos {
+  display: flex;
+  gap: 20px;
+}
+
+.links-termos a {
+  color: #aaaaaa;
+  text-decoration: none;
+  font-size: 13px;
+  transition: color 0.2s ease;
+}
+
+.links-termos a:hover {
+  color: #ffffff;
+}
+
+.redes-sociais {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+ margin-left: -220px;
+}
+
+.redes-sociais img {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.logo-rodape img {
+  height: 48px;
+  width: auto;
+  display: block;
+}
