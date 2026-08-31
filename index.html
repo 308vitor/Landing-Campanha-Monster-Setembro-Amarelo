@@ -14,16 +14,16 @@
       <img class="logo-img" src="assets/logo.png" alt="Logo Monster Energy" />
     </a>
     <nav class="nav" id="main-navigation" aria-label="Navegação principal">
-      <a href="#produto" class="active" aria-current="page">O PRODUTO</a>
+      <a href="#produto">O PRODUTO</a>
       <span class="barra">|</span>
       <a href="#causa">A CAUSA</a>
       <span class="barra">|</span>
       <a href="#apoiar">COMO APOIAR</a>
     </nav>
-    <a class="botao-header" href="#inscrever">INSCREVER-SE</a>
+    <a class="botao-header" href="#apoiar">INSCREVER-SE</a>
   </header>
   <main>
-    <section class="banner-principal">
+    <section id="produto" class="banner-principal">
       <div class="banner-conteudo">
         <div class="caixa-texto">
           <span class="tag-destaque">PRÉ-VENDA EXCLUSIVA SOLIDÁRIA</span>
@@ -37,14 +37,14 @@
             diretamente para projetos de apoio à saúde mental.
           </p>
 
-          <a href="#inscrever" class="botao-principal">GARANTIR MINHA ENERGIA</a>
+          <a href="#apoiar" class="botao-principal">GARANTIR MINHA ENERGIA</a>
         </div>
         <div class="caixa-imagem">
           <img src="assets/hero-img.png" alt="Lata Monster Ultra Gold Setembro Amarelo" class="imagem-latas" />
         </div>
       </div>
     </section>
-    <section id="produto" class="secao-detalhes">
+    <section id="causa" class="secao-detalhes">
       <div class="container-detalhes">
         <div class="coluna-detalhes">
           <h2 class="titulo-coluna">RESILIÊNCIA EM CADA GOLE</h2>
@@ -86,7 +86,7 @@
         </div>
       </div>
     </section>
-    <section id="inscrever" class="secao-inscricao">
+    <section id="apoiar" class="secao-inscricao">
       <div class="container-inscricao">
         <h2 class="titulo-inscricao">REGISTRE SUA INSCRIÇÃO</h2>
         <form class="formulario-inscricao">
@@ -119,8 +119,10 @@
           <a href="#">Política de Privacidade</a>
         </div>
         <div class="redes-sociais">
-          <a href="https://www.instagram.com/monsterenergy/" aria-label="Instagram"><img src="assets/icon-instagram.svg" alt="Instagram"></a>
-          <a href="https://www.tiktok.com/@monsterenergy" aria-label="TikTok"><img src="assets/icon-tiktok.svg" alt="TikTok"></a>
+          <a href="https://www.instagram.com/monsterenergy/" aria-label="Instagram"><img src="assets/icon-instagram.svg"
+              alt="Instagram"></a>
+          <a href="https://www.tiktok.com/@monsterenergy" aria-label="TikTok"><img src="assets/icon-tiktok.svg"
+              alt="TikTok"></a>
           <a href="https://x.com/MonsterEnergy" aria-label="X"><img src="assets/icon-x.svg" alt="X"></a>
         </div>
         <div class="logo-rodape">
@@ -129,6 +131,29 @@
       </div>
     </div>
   </footer>
+  <script>
+    const sections = document.querySelectorAll('section');
+    const navLinks = document.querySelectorAll('.nav a');
+
+    window.addEventListener('scroll', () => {
+      let current = '';
+
+      sections.forEach(section => {
+        const sectionTop = section.offsetTop;
+
+        if (window.scrollY >= sectionTop - 90) {
+          current = section.getAttribute('id');
+        }
+      });
+
+      navLinks.forEach(link => {
+        link.classList.remove('active');
+        if (link.getAttribute('href') === `#${current}`) {
+          link.classList.add('active');
+        }
+      });
+    });
+  </script>
 </body>
 
 </html>
