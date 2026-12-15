@@ -25,8 +25,24 @@ Um único arquivo **`<Música> - Grade.musicxml`** (MusicXML 3.0) com as 3 parte
    a duração de cada compasso, o número de compassos igual nas 3 partes e os marcadores `%N`.
 4. `render.py` desenha o resultado e eu comparo visualmente com o PDF original.
 
+Ferramentas de leitura: `guides.py` (linhas-guia com o nome de cada altura sobre o sistema), `zoom.py` (amplia um trecho)
+e `heads.py` (detector de cabeças de nota). `refdump.py` lista as notas de uma grade pronta, para comparar.
+
+## Lições aprendidas
+- **Quando o olho e o detector discordam, ampliar o trecho.** Nas músicas estudadas, o detector acertou todas as vezes em que discordou da minha leitura.
+- **Confiar nos números de compasso impressos no início de cada sistema**, não no número da pausa longa.
+  Em Anos 70, a soma das pausas longas dá 1 compasso a mais que a grade.
+- **Medleys**: cada música é uma marca de ensaio com o nome dela (`@"Amor Perfeito"`), quase sempre com mudança de armadura.
+  Às vezes a peça começa no compasso 0 (anacruse/introdução, `start: 0`, sem regência), como em Anos 70.
+- **Partes dobradas**: trompete e sax costumam ser iguais (às vezes em outra oitava), e o trombone faz a mesma linha em som real.
+  Mesmo assim, toda parte é conferida sistema por sistema no PDF dela.
+- **Erros do próprio PDF** (compasso que não soma 4 tempos) são corrigidos pelas outras partes e avisados na entrega.
+
 ## Validação (feita contra as grades prontas do Drive)
 - **Ameaça** (3 partes, transcrita só a partir dos PDFs): 231/231 notas e articulações iguais à grade de referência.
 - **Coração Partido** (Sax, com apojaturas, ligaduras, dinâmicas e glissando): 165/165 notas após a revisão.
   A primeira leitura deu 95,8%. Os erros foram notas na linha de cima da pauta (Fá♯ × Sol) e uma ligadura entre compassos.
   As duas causas foram corrigidas no processo.
+- **Anos 70** (Sax, compassos 0–74, medley com mudanças de tom e 6/4): 86/90 notas = 95,6%.
+  Os 4 erros eram pontos em que eu contrariei o detector; daí veio a regra acima.
+- **Axé 1** (sem grade pronta no Drive): transcrição completa das 3 partes, com 207 compassos → `entregas/Axé 1 - Grade.musicxml`.

@@ -5,7 +5,8 @@ def notes(path):
     out = []
     for pi, p in enumerate(s.parts):
         seq = []
-        for mi, me in enumerate(p.getElementsByClass('Measure'), 1):
+        for me in p.getElementsByClass('Measure'):
+            mi = me.number
             for n in me.recurse().notesAndRests:
                 if n.duration.isGrace: continue
                 if n.isRest: pc = 'r'

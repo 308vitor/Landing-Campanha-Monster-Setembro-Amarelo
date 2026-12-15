@@ -9,6 +9,7 @@ FORMATO DO TEXTO
 ----------------
 Cabeçalho (linhas "chave: valor" antes da primeira parte):
     title: Ameaça               -> work-title "Ameaça - Grade"
+    start: 0                    (opcional) numeração começa em 0 (compasso 0 = intro/anacruse)
     composer: Banda Living
     time: 4/4                   (fórmula inicial)
 
@@ -31,11 +32,12 @@ Notas:  <altura><oitava>/<dur>[pontos][mods]
 Modificadores (sufixo da nota): >  acento  '  staccato  _ tenuto  ^ marcato
     ~ ligadura (tie) para a próxima   ( início de ligadura de expressão   ) fim
     F fermata   X cabeça em x   S scoop   D falloff   L glissando até a próxima nota
+    M mordente   W mordente superior   T trinado
     =txt  letra/lyric (ex: =1)
 Quiálteras: {3 d5/8 e5 f5}  (3 no tempo de 2),  {5:4 ...}, {6:4 ...}
 Diretivas (tokens soltos no compasso, valem na posição em que aparecem):
     "texto"     texto acima (intro, solo, refrão...)
-    @A          marca de ensaio
+    @A  @"I Will Survive"   marca de ensaio (nome da música no pot-pourri)
     !mf !f !p !ff !sfz ...   dinâmica
     cresc  dim  hp/        início de < , início de > , fim do hairpin
     tempo=120   metrônomo (semínima)
@@ -84,7 +86,7 @@ PITCH_RE = re.compile(r"^([a-gA-G])(##|bb|#|b|n)?(\d)$")
 
 def tokenize(m):
     # keep quoted strings and {tuplet groups} as markers
-    toks = re.findall(r'"[^"]*"|\{\d+(?::\d+)?|\}|<[^>]+>[^\s{}]*|[^\s{}]+', m)
+    toks = re.findall(r'@"[^"]*"|"[^"]*"|\{\d+(?::\d+)?|\}|<[^>]+>[^\s{}]*|[^\s{}]+', m)
     return toks
 
 
@@ -159,7 +161,7 @@ def build_part(p, head):
             if t.startswith('"'):
                 events.append(Ev(kind='words', text=t[1:-1])); continue
             if t.startswith('@'):
-                events.append(Ev(kind='rehearsal', text=t[1:])); continue
+                events.append(Ev(kind='rehearsal', text=t[1:].strip('"'))); continue
             if t.startswith('!'):
                 events.append(Ev(kind='dyn', text=t[1:])); continue
             if t in ('cresc', 'dim', 'hp/'):
@@ -245,6 +247,9 @@ def build_part(p, head):
                 elif ch == 'S': md['scoop'] = True
                 elif ch == 'D': md['falloff'] = True
                 elif ch == 'L': md['gliss'] = True
+                elif ch == 'M': md['mordent'] = True
+                elif ch == 'W': md['invmordent'] = True
+                elif ch == 'T': md['trill'] = True
                 else:
                     raise Err(f'modificador desconhecido "{ch}" em "{t}"')
             ev = Ev(kind='note', grace=bool(grace), rest=(ptxt == 'r'), mrest=False, pitches=pitches,
@@ -346,20 +351,21 @@ def emit(head, parts, built):
     w('  </part-list>')
     for i, (p, ms) in enumerate(zip(parts, built), 1):
         w(f'  <part id="P{i}">')
-        for n, m in enumerate(ms, 1):
+        start = int(head.get('start', 1))
+        for n, m in enumerate(ms, start):
             ts = m['ts']
             beat = Fr(4, ts[1]) * (3 if ts[1] == 8 and ts[0] % 3 == 0 else 1)
             beam_groups(m, beat)
             w(f'    <!-- Part {i} | Measure {n} -->')
-            w(f'    <measure number="{n}">')
+            w(f'    <measure number="{n}"' + (' implicit="yes"' if n == 0 else '') + '>')
             attrs = []
-            if n == 1:
+            if n == start:
                 attrs.append(f'<divisions>{divs}</divisions>')
-            if n == 1 or m['key'] is not None:
+            if n == start or m['key'] is not None:
                 attrs.append(f'<key><fifths>{m["fifths"]}</fifths><mode>major</mode></key>')
-            if n == 1 or m['time'] is not None:
+            if n == start or m['time'] is not None:
                 attrs.append(f'<time><beats>{ts[0]}</beats><beat-type>{ts[1]}</beat-type></time>')
-            if n == 1:
+            if n == start:
                 sign, line = p.clef[0], p.clef[1:]
                 attrs.append(f'<clef><sign>{sign}</sign><line>{line}</line></clef>')
                 if p.transpose:
@@ -448,6 +454,10 @@ def emit(head, parts, built):
                                     arts.append(f'<{tag}/>')
                         if arts:
                             nots.append('<articulations>' + ''.join(arts) + '</articulations>')
+                        if ci == 0:
+                            orn = [f'<{t}/>' for k, t in (('mordent', 'mordent'), ('invmordent', 'inverted-mordent'), ('trill', 'trill-mark')) if ev.mods.get(k)]
+                            if orn:
+                                nots.append('<ornaments>' + ''.join(orn) + '</ornaments>')
                         if nots:
                             s += '<notations>' + ''.join(nots) + '</notations>'
                         if ci == 0 and ev.mods.get('lyric'):
@@ -483,18 +493,19 @@ def mark_ties(ms):
                 prev = ev
 
 
-def check(parts, built):
+def check(parts, built, head):
     problems = []
     counts = [len(b) for b in built]
     if len(set(counts)) > 1:
         problems.append('Número de compassos diferente entre as partes: ' + ', '.join(f'{p.name}={c}' for p, c in zip(parts, counts)))
     for p, ms in zip(parts, built):
-        for n, m in enumerate(ms, 1):
+        start = int(head.get('start', 1))
+        for n, m in enumerate(ms, start):
             ts = m['ts']
             want = Fr(ts[0] * 4, ts[1])
             got = sum((ev.dur for ev in m['events'] if ev.kind == 'note' and not ev.grace and not ev.mrest), Fr(0))
             hasm = any(ev.kind == 'note' and ev.mrest for ev in m['events'])
-            if not hasm and got != want and not (n == 1 and got < want):
+            if not hasm and got != want and not (n == start and got < want):
                 problems.append(f'{p.name} compasso {n}: duração {got} semínimas, esperado {want}  [{m["src"]}]')
             if m.get('assert_no') and m['assert_no'] != n:
                 problems.append(f'{p.name}: marcador %{m["assert_no"]} caiu no compasso {n}')
@@ -510,7 +521,7 @@ def main():
     built = [build_part(p, head) for p in parts]
     for b in built:
         mark_ties(b)
-    probs = check(parts, built)
+    probs = check(parts, built, head)
     for pr in probs:
         print('AVISO:', pr)
     out = sys.argv[2] if len(sys.argv) > 2 else f'{head.get("title", "saida")} - Grade.musicxml'
