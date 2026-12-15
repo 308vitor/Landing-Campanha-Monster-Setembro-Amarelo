@@ -1,0 +1,523 @@
+#!/usr/bin/env python3
+"""
+txt2grade.py - converte uma transcrição em texto (.grade.txt) para MusicXML 3.0 no
+padrão das "Grades" da Banda Living (Sax tenor / Trompete / Trombone, como exportado do Notion).
+
+Uso:  python3 txt2grade.py entrada.grade.txt [saida.musicxml]
+
+FORMATO DO TEXTO
+----------------
+Cabeçalho (linhas "chave: valor" antes da primeira parte):
+    title: Ameaça               -> work-title "Ameaça - Grade"
+    composer: Banda Living
+    time: 4/4                   (fórmula inicial)
+
+Cada parte começa com:
+    @part Sax tenor | clef=G2 | key=-1 | transpose=-8,-14
+    @part Trompete  | clef=G2 | key=-1 | transpose=-1,-2
+    @part Trombone  | clef=F4 | key=-3
+(key = armadura ESCRITA da parte; alturas sempre ESCRITAS, como aparecem no PDF)
+
+Depois, compassos separados por "|". Linhas começando com # são comentários.
+Opcionalmente "%60" dentro de um compasso afirma que ele é o compasso 60 (checagem com o PDF).
+
+Notas:  <altura><oitava>/<dur>[pontos][mods]
+    altura: c d e f g a b, acidente opcional '#','b','n','##','bb' (acidente escrito = impresso)
+    oitava: número científico (c4 = dó central). dur: 1 2 4 8 16 32 ('.' pontos de aumento)
+    Se omitir "/dur", repete a duração anterior.  Ex: d5/8 e5 f#5 g5/4.
+    r/4 = pausa;  R = pausa de compasso inteiro;  R*8 = 8 compassos de pausa (expande)
+    <c5 e5>/4 = acorde
+    g:f#5/16 = nota de apojatura (grace)
+Modificadores (sufixo da nota): >  acento  '  staccato  _ tenuto  ^ marcato
+    ~ ligadura (tie) para a próxima   ( início de ligadura de expressão   ) fim
+    F fermata   X cabeça em x   S scoop   D falloff   L glissando até a próxima nota
+    =txt  letra/lyric (ex: =1)
+Quiálteras: {3 d5/8 e5 f5}  (3 no tempo de 2),  {5:4 ...}, {6:4 ...}
+Diretivas (tokens soltos no compasso, valem na posição em que aparecem):
+    "texto"     texto acima (intro, solo, refrão...)
+    @A          marca de ensaio
+    !mf !f !p !ff !sfz ...   dinâmica
+    cresc  dim  hp/        início de < , início de > , fim do hairpin
+    tempo=120   metrônomo (semínima)
+    T2/4        mudança de fórmula        K-2  mudança de armadura
+    rs  re      início / fim de ritornelo (repeat)
+    dbl  fin    barra dupla (direita) / barra final
+    dblL        barra dupla à esquerda (como o Notion exporta)
+    v1 v2 ...   início de casa (volta) N        v1e  fim da casa (fechada)   v2o fim aberto
+    REG         compasso de regência: semínimas em x numeradas 1..n + texto "regência:"
+    REG8        idem com colcheias (1..2n)
+"""
+import re, sys, math
+from fractions import Fraction as Fr
+from xml.sax.saxutils import escape
+
+TYPES = {Fr(4): 'whole', Fr(2): 'half', Fr(1): 'quarter', Fr(1, 2): 'eighth',
+         Fr(1, 4): '16th', Fr(1, 8): '32nd', Fr(1, 16): '64th'}
+STEPS = 'CDEFGAB'
+SHARP_ORDER = 'FCGDAEB'
+
+
+def key_alter(fifths, step):
+    if fifths > 0 and step in SHARP_ORDER[:fifths]:
+        return 1
+    if fifths < 0 and step in SHARP_ORDER[::-1][:-fifths]:
+        return -1
+    return 0
+
+
+class Err(Exception):
+    pass
+
+
+def dur_of(den, dots):
+    base = Fr(4, int(den))  # in quarters
+    d, add = base, base
+    for _ in range(dots):
+        add /= 2
+        d += add
+    return base, d
+
+
+NOTE_RE = re.compile(r"^(g:)?(<[^>]+>|[a-gA-G](?:##|bb|#|b|n)?\d|r|R)(?:/(\d+))?(\.*)(.*)$")
+PITCH_RE = re.compile(r"^([a-gA-G])(##|bb|#|b|n)?(\d)$")
+
+
+def tokenize(m):
+    # keep quoted strings and {tuplet groups} as markers
+    toks = re.findall(r'"[^"]*"|\{\d+(?::\d+)?|\}|<[^>]+>[^\s{}]*|[^\s{}]+', m)
+    return toks
+
+
+class Part:
+    def __init__(self, header):
+        bits = [b.strip() for b in header.split('|')]
+        self.name = bits[0]
+        self.clef = 'G2'
+        self.key = 0
+        self.transpose = None
+        for b in bits[1:]:
+            k, v = b.split('=')
+            if k == 'clef':
+                self.clef = v
+            elif k == 'key':
+                self.key = int(v)
+            elif k == 'transpose':
+                self.transpose = tuple(int(x) for x in v.split(','))
+        self.raw = []
+
+
+def parse(path):
+    head, parts = {}, []
+    cur = None
+    for line in open(path, encoding='utf-8'):
+        line = line.rstrip('\n')
+        s = line.strip()
+        if not s or s.startswith('#'):
+            continue
+        if s.startswith('@part '):
+            cur = Part(s[6:])
+            parts.append(cur)
+            continue
+        if cur is None:
+            k, v = s.split(':', 1)
+            head[k.strip()] = v.strip()
+        else:
+            cur.raw.append(s)
+    for p in parts:
+        body = ' '.join(p.raw)
+        ms = [m.strip() for m in body.split('|')]
+        p.measures_src = [m for m in ms if m]
+    return head, parts
+
+
+class Ev:  # a musical event (note/chord/rest) or direction
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+
+def build_part(p, head):
+    """Returns list of measures; each measure = dict(attrs..., events=[...])"""
+    num, den = map(int, head.get('time', '4/4').split('/'))
+    ts = (num, den)
+    fifths = p.key
+    out = []
+    lastdur = ('4', 0)
+    tied = {}  # (step, oct) -> alter of notes tied from the previous note (carry accidental across barline)
+    for src in p.measures_src:
+        toks = tokenize(src)
+        # multi-rest expansion
+        mm = re.fullmatch(r'R\*(\d+)', toks[-1]) if toks else None
+        meas = dict(events=[], left=None, right=None, ending=None, time=None, key=None,
+                    assert_no=None, src=src)
+        events = meas['events']
+        tuplet = None
+        accs = {}
+        reps = 1
+        for t in toks:
+            if t.startswith('%'):
+                meas['assert_no'] = int(t[1:]); continue
+            if t.startswith('"'):
+                events.append(Ev(kind='words', text=t[1:-1])); continue
+            if t.startswith('@'):
+                events.append(Ev(kind='rehearsal', text=t[1:])); continue
+            if t.startswith('!'):
+                events.append(Ev(kind='dyn', text=t[1:])); continue
+            if t in ('cresc', 'dim', 'hp/'):
+                events.append(Ev(kind='wedge', text={'cresc': 'crescendo', 'dim': 'diminuendo', 'hp/': 'stop'}[t])); continue
+            if t.startswith('tempo='):
+                events.append(Ev(kind='tempo', text=t[6:])); continue
+            if re.fullmatch(r'T\d+/\d+', t):
+                a, b = t[1:].split('/'); ts = (int(a), int(b)); meas['time'] = ts; continue
+            if re.fullmatch(r'K-?\d+', t):
+                fifths = int(t[1:]); meas['key'] = fifths; continue
+            if t == 'rs': meas['left'] = 'repeat'; continue
+            if t == 'dblL': meas['left'] = 'light-light'; continue
+            if t == 're': meas['right'] = 'repeat'; continue
+            if t == 'dbl': meas['right'] = 'light-light'; continue
+            if t == 'fin': meas['right'] = 'light-heavy'; continue
+            if re.fullmatch(r'v\d+', t): meas['ending'] = ('start', t[1:]); continue
+            if re.fullmatch(r'v\d+e', t): meas['ending_stop'] = ('stop', t[1:-1]); continue
+            if re.fullmatch(r'v\d+o', t): meas['ending_stop'] = ('discontinue', t[1:-1]); continue
+            if t in ('REG', 'REG8'):
+                if t == 'REG8' and ts[1] < 8:
+                    n, d = ts[0] * (8 // ts[1]), '8'
+                else:
+                    n, d = ts[0], str(ts[1])
+                events.append(Ev(kind='words', text='regência:', below=True))
+                for i in range(1, n + 1):
+                    base, dd = dur_of(d, 0)
+                    events.append(Ev(kind='note', grace=False, rest=False, pitches=[('B', key_alter(fifths, 'B'), 4, None)] if p.clef.startswith('G') else [('A', key_alter(fifths, 'A'), 3, None)],
+                                     dur=dd, typ=TYPES[base], dots=0, mods=dict(X=True, lyric=str(i)), tuplet=None, mrest=False))
+                continue
+            if re.fullmatch(r'R\*\d+', t):
+                reps = int(t[2:]); t = 'R'
+            if t.startswith('{'):
+                a = t[1:].split(':'); act = int(a[0]); nor = int(a[1]) if len(a) > 1 else {3: 2, 5: 4, 6: 4, 7: 4, 2: 3}[act]
+                tuplet = dict(actual=act, normal=nor, notes=[]); continue
+            if t == '}':
+                tn = tuplet['notes']; tn[0].tup_start = True; tn[-1].tup_stop = True; tuplet = None; continue
+            m = NOTE_RE.match(t)
+            if not m:
+                raise Err(f'token inválido "{t}" no compasso: {src}')
+            grace, ptxt, dden, dots, mods = m.groups()
+            if dden:
+                lastdur = (dden, len(dots))
+            elif dots:
+                lastdur = (lastdur[0], len(dots))
+            if ptxt == 'R':
+                events.append(Ev(kind='note', rest=True, mrest=True, pitches=[], grace=False, mods={}, tuplet=None))
+                continue
+            base, dd = dur_of(lastdur[0], lastdur[1])
+            if base not in TYPES:
+                raise Err(f'duração inválida em "{t}"')
+            pitches = []
+            if ptxt != 'r':
+                plist = ptxt[1:-1].split() if ptxt.startswith('<') else [ptxt]
+                for pp in plist:
+                    pm = PITCH_RE.match(pp)
+                    if not pm:
+                        raise Err(f'altura inválida "{pp}" em "{t}"')
+                    step, acc, octv = pm.group(1).upper(), pm.group(2), int(pm.group(3))
+                    if acc:
+                        alter = {'#': 1, 'b': -1, 'n': 0, '##': 2, 'bb': -2}[acc]
+                        accs[(step, octv)] = alter
+                        accname = {'#': 'sharp', 'b': 'flat', 'n': 'natural', '##': 'double-sharp', 'bb': 'flat-flat'}[acc]
+                    elif (step, octv) in tied and (step, octv) not in accs:
+                        alter = tied[(step, octv)]; accname = None
+                    else:
+                        alter = accs.get((step, octv), key_alter(fifths, step))
+                        accname = None
+                    pitches.append((step, alter, octv, accname))
+            md = {}
+            mm2 = re.search(r'=(.+)$', mods)
+            if mm2:
+                md['lyric'] = mm2.group(1); mods = mods[:mm2.start()]
+            for ch in mods:
+                if ch == '>': md['accent'] = True
+                elif ch == "'": md['staccato'] = True
+                elif ch == '_': md['tenuto'] = True
+                elif ch == '^': md['strong'] = True
+                elif ch == '~': md['tie'] = True
+                elif ch == '(': md['slur_start'] = md.get('slur_start', 0) + 1
+                elif ch == ')': md['slur_stop'] = md.get('slur_stop', 0) + 1
+                elif ch == 'F': md['fermata'] = True
+                elif ch == 'X': md['X'] = True
+                elif ch == 'S': md['scoop'] = True
+                elif ch == 'D': md['falloff'] = True
+                elif ch == 'L': md['gliss'] = True
+                else:
+                    raise Err(f'modificador desconhecido "{ch}" em "{t}"')
+            ev = Ev(kind='note', grace=bool(grace), rest=(ptxt == 'r'), mrest=False, pitches=pitches,
+                    dur=dd if not grace else Fr(0), typ=TYPES[base], dots=lastdur[1], mods=md, tuplet=tuplet)
+            if not grace and ptxt != 'r':
+                tied = {(st, oc): al for st, al, oc, _ in pitches} if md.get('tie') else {}
+            if tuplet is not None and not grace:
+                ev.dur = dd * Fr(tuplet['normal'], tuplet['actual'])
+                tuplet['notes'].append(ev)
+            events.append(ev)
+        meas['ts'] = ts
+        meas['fifths'] = fifths
+        if reps > 1:
+            out.append(meas)
+            for _ in range(reps - 1):
+                out.append(dict(events=[Ev(kind='note', rest=True, mrest=True, pitches=[], grace=False, mods={}, tuplet=None)],
+                                left=None, right=None, ending=None, time=None, key=None, assert_no=None, ts=ts, fifths=fifths, src='(R*)'))
+            # barline tokens written with R*n belong to the LAST measure of the run (right side)
+            last = out[-1]
+            for k in ('right', 'ending_stop'):
+                if meas.get(k):
+                    last[k] = meas[k]; meas[k] = None if k == 'right' else meas.pop(k)
+        else:
+            out.append(meas)
+    return out
+
+
+def beam_groups(ms, beat):
+    """assign beams per beat for notes shorter than quarter"""
+    pos = Fr(0)
+    groups, cur, curbeat = [], [], None
+    for ev in ms['events']:
+        if ev.kind != 'note' or ev.grace or ev.mrest:
+            continue
+        b = int(pos // beat)
+        beamable = (not ev.rest and not ev.mrest and ev.typ in ('eighth', '16th', '32nd', '64th'))
+        if not beamable or b != curbeat:
+            if len(cur) > 1: groups.append(cur)
+            cur = []
+        if beamable:
+            if not cur: curbeat = b
+            cur.append(ev)
+        pos += ev.dur
+        if pos % beat == 0 and pos > 0:
+            if len(cur) > 1: groups.append(cur)
+            cur, curbeat = [], None
+    if len(cur) > 1: groups.append(cur)
+    lvl = {'eighth': 1, '16th': 2, '32nd': 3, '64th': 4}
+    for g in groups:
+        for i, ev in enumerate(g):
+            ev.beams = {1: 'begin' if i == 0 else 'end' if i == len(g) - 1 else 'continue'}
+        for L in (2, 3, 4):
+            i = 0
+            while i < len(g):
+                if lvl[g[i].typ] >= L:
+                    j = i
+                    while j + 1 < len(g) and lvl[g[j + 1].typ] >= L:
+                        j += 1
+                    if j > i:
+                        for k in range(i, j + 1):
+                            g[k].beams[L] = 'begin' if k == i else 'end' if k == j else 'continue'
+                    else:
+                        g[i].beams[L] = 'backward hook' if i == len(g) - 1 or (i > 0 and g[i - 1].dots) else 'forward hook'
+                    i = j + 1
+                else:
+                    i += 1
+
+
+def lcm(a, b): return a * b // math.gcd(a, b)
+
+
+def emit(head, parts, built):
+    divs = 1
+    for ms in built:
+        for m in ms:
+            for ev in m['events']:
+                if ev.kind == 'note' and not ev.mrest and not ev.grace:
+                    divs = lcm(divs, ev.dur.denominator)
+    O = []
+    w = O.append
+    title = head.get('title', 'Sem título')
+    w('<?xml version="1.0" encoding="UTF-8"?>')
+    w('<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">')
+    w('<score-partwise version="3.0">')
+    w(f'  <work><work-title>{escape(title)} - Grade</work-title></work>')
+    w(f'  <identification><creator type="composer">{escape(head.get("composer", "Banda Living"))}</creator>'
+      '<encoding><software>txt2grade</software></encoding></identification>')
+    w('  <defaults><scaling><millimeters>5.6444</millimeters><tenths>40</tenths></scaling>'
+      '<page-layout><page-height>2104</page-height><page-width>1488</page-width>'
+      '<page-margins type="both"><left-margin>112</left-margin><right-margin>112</right-margin>'
+      '<top-margin>135</top-margin><bottom-margin>112</bottom-margin></page-margins></page-layout></defaults>')
+    w('  <part-list>')
+    programs = {'sax': 67, 'trompete': 57, 'trombone': 58}
+    for i, p in enumerate(parts, 1):
+        prog = next((v for k, v in programs.items() if k in p.name.lower()), 1)
+        w(f'    <score-part id="P{i}"><part-name>{escape(p.name)}</part-name>'
+          f'<score-instrument id="P{i}-I1"><instrument-name>{escape(p.name)}</instrument-name></score-instrument>'
+          f'<midi-instrument id="P{i}-I1"><midi-channel>{i}</midi-channel><midi-program>{prog}</midi-program></midi-instrument></score-part>')
+    w('  </part-list>')
+    for i, (p, ms) in enumerate(zip(parts, built), 1):
+        w(f'  <part id="P{i}">')
+        for n, m in enumerate(ms, 1):
+            ts = m['ts']
+            beat = Fr(4, ts[1]) * (3 if ts[1] == 8 and ts[0] % 3 == 0 else 1)
+            beam_groups(m, beat)
+            w(f'    <!-- Part {i} | Measure {n} -->')
+            w(f'    <measure number="{n}">')
+            attrs = []
+            if n == 1:
+                attrs.append(f'<divisions>{divs}</divisions>')
+            if n == 1 or m['key'] is not None:
+                attrs.append(f'<key><fifths>{m["fifths"]}</fifths><mode>major</mode></key>')
+            if n == 1 or m['time'] is not None:
+                attrs.append(f'<time><beats>{ts[0]}</beats><beat-type>{ts[1]}</beat-type></time>')
+            if n == 1:
+                sign, line = p.clef[0], p.clef[1:]
+                attrs.append(f'<clef><sign>{sign}</sign><line>{line}</line></clef>')
+                if p.transpose:
+                    attrs.append(f'<transpose><diatonic>{p.transpose[0]}</diatonic><chromatic>{p.transpose[1]}</chromatic></transpose>')
+            if attrs:
+                w('      <attributes>' + ''.join(attrs) + '</attributes>')
+            if m['left'] or m.get('ending'):
+                s = '<barline location="left">'
+                if m['left'] == 'repeat':
+                    s += '<bar-style>heavy-light</bar-style>'
+                elif m['left']:
+                    s += f'<bar-style>{m["left"]}</bar-style>'
+                if m.get('ending'):
+                    s += f'<ending number="{m["ending"][1]}" type="start">{m["ending"][1]}.</ending>'
+                if m['left'] == 'repeat':
+                    s += '<repeat direction="forward"/>'
+                w('      ' + s + '</barline>')
+            mdur = Fr(ts[0] * 4, ts[1])
+            for ev in m['events']:
+                if ev.kind == 'words':
+                    pl = 'below' if getattr(ev, 'below', False) else 'above'
+                    w(f'      <direction placement="{pl}"><direction-type><words>{escape(ev.text)}</words></direction-type></direction>')
+                elif ev.kind == 'rehearsal':
+                    w(f'      <direction placement="above"><direction-type><rehearsal enclosure="square">{escape(ev.text)}</rehearsal></direction-type></direction>')
+                elif ev.kind == 'dyn':
+                    w(f'      <direction placement="below"><direction-type><dynamics><{ev.text}/></dynamics></direction-type></direction>')
+                elif ev.kind == 'wedge':
+                    w(f'      <direction placement="below"><direction-type><wedge type="{ev.text}"/></direction-type></direction>')
+                elif ev.kind == 'tempo':
+                    w(f'      <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{ev.text}</per-minute></metronome></direction-type><sound tempo="{ev.text}"/></direction>')
+                elif ev.kind == 'note':
+                    if ev.mrest:
+                        w(f'      <note><rest measure="yes"/><duration>{int(mdur * divs)}</duration><voice>1</voice></note>')
+                        continue
+                    pitches = ev.pitches or [None]
+                    for ci, pt in enumerate(pitches):
+                        s = '<note>'
+                        if ev.grace:
+                            s += '<grace slash="yes"/>' if ev.typ in ('eighth',) else '<grace/>'
+                        if ci > 0:
+                            s += '<chord/>'
+                        if pt is None:
+                            s += '<rest/>'
+                        else:
+                            st, al, oc, accn = pt
+                            s += f'<pitch><step>{st}</step>' + (f'<alter>{al}</alter>' if al else '') + f'<octave>{oc}</octave></pitch>'
+                        if not ev.grace:
+                            s += f'<duration>{int(ev.dur * divs)}</duration>'
+                        if pt is not None and ev.mods.get('tie'):
+                            s += '<tie type="start"/>'
+                        if pt is not None and getattr(ev, 'tied_from', False):
+                            s += '<tie type="stop"/>'
+                        s += f'<voice>1</voice><type>{ev.typ}</type>' + '<dot/>' * ev.dots
+                        if pt is not None and pt[3]:
+                            s += f'<accidental>{pt[3]}</accidental>'
+                        if ev.tuplet is not None:
+                            s += f'<time-modification><actual-notes>{ev.tuplet["actual"]}</actual-notes><normal-notes>{ev.tuplet["normal"]}</normal-notes></time-modification>'
+                        if ev.mods.get('X'):
+                            s += '<notehead>x</notehead>'
+                        if ci == 0 and hasattr(ev, 'beams'):
+                            for L, v in sorted(ev.beams.items()):
+                                s += f'<beam number="{L}">{v}</beam>'
+                        nots, arts, orn = [], [], []
+                        if pt is not None and ev.mods.get('tie'):
+                            nots.append('<tied type="start"/>')
+                        if pt is not None and getattr(ev, 'tied_from', False):
+                            nots.append('<tied type="stop"/>')
+                        if ci == 0:
+                            for _ in range(ev.mods.get('slur_stop', 0)):
+                                nots.append('<slur type="stop" number="1"/>')
+                            for _ in range(ev.mods.get('slur_start', 0)):
+                                nots.append('<slur type="start" number="1"/>')
+                            if getattr(ev, 'tup_start', False):
+                                nots.append('<tuplet type="start" bracket="no"/>')
+                            if getattr(ev, 'tup_stop', False):
+                                nots.append('<tuplet type="stop"/>')
+                            if ev.mods.get('gliss'):
+                                nots.append('<glissando type="start" line-type="solid"/>')
+                            if getattr(ev, 'gliss_to', False):
+                                nots.append('<glissando type="stop" line-type="solid"/>')
+                            if ev.mods.get('fermata'):
+                                nots.append('<fermata type="upright"/>')
+                            for k, tag in (('accent', 'accent'), ('staccato', 'staccato'), ('tenuto', 'tenuto'),
+                                           ('strong', 'strong-accent type="up"'), ('scoop', 'scoop'), ('falloff', 'falloff')):
+                                if ev.mods.get(k):
+                                    arts.append(f'<{tag}/>')
+                        if arts:
+                            nots.append('<articulations>' + ''.join(arts) + '</articulations>')
+                        if nots:
+                            s += '<notations>' + ''.join(nots) + '</notations>'
+                        if ci == 0 and ev.mods.get('lyric'):
+                            s += f'<lyric number="1"><syllabic>single</syllabic><text>{escape(ev.mods["lyric"])}</text></lyric>'
+                        s += '</note>'
+                        w('      ' + s)
+            if m['right'] or m.get('ending_stop'):
+                s = '<barline location="right">'
+                if m['right'] == 'repeat':
+                    s += '<bar-style>light-heavy</bar-style>'
+                elif m['right']:
+                    s += f'<bar-style>{m["right"]}</bar-style>'
+                if m.get('ending_stop'):
+                    s += f'<ending number="{m["ending_stop"][1]}" type="{m["ending_stop"][0]}"/>'
+                if m['right'] == 'repeat':
+                    s += '<repeat direction="backward"/>'
+                w('      ' + s + '</barline>')
+            w('    </measure>')
+        w('  </part>')
+    w('</score-partwise>')
+    return '\n'.join(O) + '\n'
+
+
+def mark_ties(ms):
+    prev = None
+    for m in ms:
+        for ev in m['events']:
+            if ev.kind == 'note' and not ev.grace and not ev.mrest:
+                if prev is not None and prev.mods.get('tie'):
+                    ev.tied_from = True
+                if prev is not None and prev.mods.get('gliss'):
+                    ev.gliss_to = True
+                prev = ev
+
+
+def check(parts, built):
+    problems = []
+    counts = [len(b) for b in built]
+    if len(set(counts)) > 1:
+        problems.append('Número de compassos diferente entre as partes: ' + ', '.join(f'{p.name}={c}' for p, c in zip(parts, counts)))
+    for p, ms in zip(parts, built):
+        for n, m in enumerate(ms, 1):
+            ts = m['ts']
+            want = Fr(ts[0] * 4, ts[1])
+            got = sum((ev.dur for ev in m['events'] if ev.kind == 'note' and not ev.grace and not ev.mrest), Fr(0))
+            hasm = any(ev.kind == 'note' and ev.mrest for ev in m['events'])
+            if not hasm and got != want and not (n == 1 and got < want):
+                problems.append(f'{p.name} compasso {n}: duração {got} semínimas, esperado {want}  [{m["src"]}]')
+            if m.get('assert_no') and m['assert_no'] != n:
+                problems.append(f'{p.name}: marcador %{m["assert_no"]} caiu no compasso {n}')
+            for ev in m['events']:
+                if ev.kind == 'note' and ev.mods.get('tie'):
+                    pass
+    return problems
+
+
+def main():
+    src = sys.argv[1]
+    head, parts = parse(src)
+    built = [build_part(p, head) for p in parts]
+    for b in built:
+        mark_ties(b)
+    probs = check(parts, built)
+    for pr in probs:
+        print('AVISO:', pr)
+    out = sys.argv[2] if len(sys.argv) > 2 else f'{head.get("title", "saida")} - Grade.musicxml'
+    open(out, 'w', encoding='utf-8').write(emit(head, parts, built))
+    print(f'OK -> {out}  ({len(built[0])} compassos, {len(parts)} partes, {len(probs)} avisos)')
+    sys.exit(1 if probs else 0)
+
+
+if __name__ == '__main__':
+    main()

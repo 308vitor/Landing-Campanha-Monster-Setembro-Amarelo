@@ -1,0 +1,32 @@
+# Processo de transcrição: PDF → Grade .musicxml (Banda Living)
+
+Aprendido a partir da pasta de referência no Drive (PDFs por instrumento + "Arquivo xml").
+
+## O que é entregue
+Um único arquivo **`<Música> - Grade.musicxml`** (MusicXML 3.0) com as 3 partes, nesta ordem:
+
+| Parte      | Clave | Transposição no XML            | Armadura          |
+|------------|-------|--------------------------------|-------------------|
+| Sax tenor  | Sol   | diatonic -8, chromatic -14     | a escrita no PDF  |
+| Trompete   | Sol   | diatonic -1, chromatic -2      | a escrita no PDF  |
+| Trombone   | Fá    | nenhuma (som real)             | a escrita no PDF  |
+
+## Convenções observadas nas grades prontas
+- As notas ficam como **alturas escritas** (iguais ao PDF de cada instrumento); a tag `transpose` diz ao programa como soar.
+- **Compasso 1 = regência**: notas em "x" contando 1-2-3-4 (letra/lyric) com o texto "regência:". Se o PDF tem dois compassos de regência (ex: 2/4 com semínimas e depois colcheias), são dois compassos.
+- **Pausas de vários compassos** (o "8", "16"...) são expandidas compasso a compasso, e as 3 partes precisam ter **o mesmo número de compassos**. Os números de compasso no início de cada sistema do PDF servem de checagem.
+- Textos de seção: intro, solo, refrão, ponte... Também barras duplas, ritornelos, casas 1/2, barra final.
+- Dinâmicas (mf, f, mp...), crescendo/decrescendo, acento, staccato, tenuto, marcato, fermata, ligaduras, apojaturas, glissando, scoop e falloff.
+
+## Passo a passo (o que eu faço com cada PDF novo)
+1. `split.py parte.pdf pasta/` corta cada sistema ampliado para ler com precisão.
+2. Eu transcrevo cada parte no formato texto `.grade.txt` (veja `txt2grade.py` e `exemplos/`), com marcadores `%N` nos números de compasso do PDF.
+3. `txt2grade.py musica.grade.txt "Música - Grade.musicxml"` gera o XML e confere:
+   a duração de cada compasso, o número de compassos igual nas 3 partes e os marcadores `%N`.
+4. `render.py` desenha o resultado e eu comparo visualmente com o PDF original.
+
+## Validação (feita contra as grades prontas do Drive)
+- **Ameaça** (3 partes, transcrita só a partir dos PDFs): 231/231 notas e articulações iguais à grade de referência.
+- **Coração Partido** (Sax, com apojaturas, ligaduras, dinâmicas e glissando): 165/165 notas após a revisão.
+  A primeira leitura deu 95,8%. Os erros foram notas na linha de cima da pauta (Fá♯ × Sol) e uma ligadura entre compassos.
+  As duas causas foram corrigidas no processo.
