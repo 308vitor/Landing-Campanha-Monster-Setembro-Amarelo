@@ -38,6 +38,11 @@ e `heads.py` (detector de cabeças de nota). `refdump.py` lista as notas de uma 
   Mesmo assim, toda parte é conferida sistema por sistema no PDF dela.
 - **PDF escaneado/borrado** (ex.: Abertura): o detector de pautas falha. Eu meço a linha de cima de cada pauta manualmente e uso `crop2.py`.
   Ele corta cada sistema em 3 terços ampliados, com linhas-guia de altura. Notas entre linhas são conferidas com zoom.
+- **Pautas pequenas** (Pop Rock Animado/Abertura, espaço entre linhas ~15 px a 300 dpi): `staves.py página.png` mede o espaço.
+  Re-renderizo o PDF em dpi = 300×20/espaço, para cada espaço ficar com 20 px, e uso `crop2.py` com as linhas de cima que o `staves.py` encontra.
+  Em caso de dúvida entre duas alturas, conto os pixels da cabeça direto na página.
+- **Notas azuis** (versão simplificada) entram como notas normais. Notas de "canto" (dicas) e letras são omitidas; só o texto fica.
+- **Andamentos**: `tempo=73.` para semínima pontuada (6/8) e `tempo=100h` para mínima (2/2).
 - **Casa "1.2."** (o trecho repete duas vezes antes da casa 3): `v1,2 … re v1,2e` e depois `v3 … v3o`.
 - **Erros do próprio PDF** (compasso que não soma 4 tempos) são corrigidos pelas outras partes e avisados na entrega.
 

@@ -40,7 +40,7 @@ Diretivas (tokens soltos no compasso, valem na posição em que aparecem):
     @A  @"I Will Survive"   marca de ensaio (nome da música no pot-pourri)
     !mf !f !p !ff !sfz ...   dinâmica
     cresc  dim  hp/        início de < , início de > , fim do hairpin
-    tempo=120   metrônomo (semínima)
+    tempo=120   metrônomo (semínima)    tempo=73.  semínima pontuada (6/8)   tempo=100h  mínima (2/2)
     T2/4        mudança de fórmula        K-2  mudança de armadura
     rs  re      início / fim de ritornelo (repeat)
     dbl  fin    barra dupla (direita) / barra final
@@ -395,7 +395,14 @@ def emit(head, parts, built):
                 elif ev.kind == 'wedge':
                     w(f'      <direction placement="below"><direction-type><wedge type="{ev.text}"/></direction-type></direction>')
                 elif ev.kind == 'tempo':
-                    w(f'      <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{ev.text}</per-minute></metronome></direction-type><sound tempo="{ev.text}"/></direction>')
+                    if ev.text.endswith('h'):  # tempo=100h -> mínima = 100
+                        bpm = ev.text[:-1]; snd = int(bpm) * 2
+                        w(f'      <direction placement="above"><direction-type><metronome><beat-unit>half</beat-unit><per-minute>{bpm}</per-minute></metronome></direction-type><sound tempo="{snd}"/></direction>')
+                    elif ev.text.endswith('.'):  # tempo=73. -> semínima pontuada = 73
+                        bpm = ev.text[:-1]; snd = round(float(bpm) * 1.5, 2)
+                        w(f'      <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><beat-unit-dot/><per-minute>{bpm}</per-minute></metronome></direction-type><sound tempo="{snd:g}"/></direction>')
+                    else:
+                        w(f'      <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{ev.text}</per-minute></metronome></direction-type><sound tempo="{ev.text}"/></direction>')
                 elif ev.kind == 'note':
                     if ev.mrest:
                         w(f'      <note><rest measure="yes"/><duration>{int(mdur * divs)}</duration><voice>1</voice></note>')
