@@ -45,7 +45,7 @@ Diretivas (tokens soltos no compasso, valem na posição em que aparecem):
     rs  re      início / fim de ritornelo (repeat)
     dbl  fin    barra dupla (direita) / barra final
     dblL        barra dupla à esquerda (como o Notion exporta)
-    v1 v2 ...   início de casa (volta) N        v1e  fim da casa (fechada)   v2o fim aberto
+    v1 v2 v1,2  início de casa (volta) N (v1,2 = casa "1.2.")        v1e  fim da casa (fechada)   v2o fim aberto
     REG         compasso de regência: semínimas em x numeradas 1..n + texto "regência:"
     REG8        idem com colcheias (1..2n)
 """
@@ -177,9 +177,9 @@ def build_part(p, head):
             if t == 're': meas['right'] = 'repeat'; continue
             if t == 'dbl': meas['right'] = 'light-light'; continue
             if t == 'fin': meas['right'] = 'light-heavy'; continue
-            if re.fullmatch(r'v\d+', t): meas['ending'] = ('start', t[1:]); continue
-            if re.fullmatch(r'v\d+e', t): meas['ending_stop'] = ('stop', t[1:-1]); continue
-            if re.fullmatch(r'v\d+o', t): meas['ending_stop'] = ('discontinue', t[1:-1]); continue
+            if re.fullmatch(r'v\d+(,\d+)*', t): meas['ending'] = ('start', t[1:].replace(',', ', ')); continue
+            if re.fullmatch(r'v\d+(,\d+)*e', t): meas['ending_stop'] = ('stop', t[1:-1].replace(',', ', ')); continue
+            if re.fullmatch(r'v\d+(,\d+)*o', t): meas['ending_stop'] = ('discontinue', t[1:-1].replace(',', ', ')); continue
             if t in ('REG', 'REG8'):
                 if t == 'REG8' and ts[1] < 8:
                     n, d = ts[0] * (8 // ts[1]), '8'
@@ -379,7 +379,7 @@ def emit(head, parts, built):
                 elif m['left']:
                     s += f'<bar-style>{m["left"]}</bar-style>'
                 if m.get('ending'):
-                    s += f'<ending number="{m["ending"][1]}" type="start">{m["ending"][1]}.</ending>'
+                    s += f'<ending number="{m["ending"][1]}" type="start">{m["ending"][1].replace(", ", ".")}.</ending>'
                 if m['left'] == 'repeat':
                     s += '<repeat direction="forward"/>'
                 w('      ' + s + '</barline>')

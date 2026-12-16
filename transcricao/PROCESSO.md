@@ -36,6 +36,9 @@ e `heads.py` (detector de cabeças de nota). `refdump.py` lista as notas de uma 
   Às vezes a peça começa no compasso 0 (anacruse/introdução, `start: 0`, sem regência), como em Anos 70.
 - **Partes dobradas**: trompete e sax costumam ser iguais (às vezes em outra oitava), e o trombone faz a mesma linha em som real.
   Mesmo assim, toda parte é conferida sistema por sistema no PDF dela.
+- **PDF escaneado/borrado** (ex.: Abertura): o detector de pautas falha. Eu meço a linha de cima de cada pauta manualmente e uso `crop2.py`.
+  Ele corta cada sistema em 3 terços ampliados, com linhas-guia de altura. Notas entre linhas são conferidas com zoom.
+- **Casa "1.2."** (o trecho repete duas vezes antes da casa 3): `v1,2 … re v1,2e` e depois `v3 … v3o`.
 - **Erros do próprio PDF** (compasso que não soma 4 tempos) são corrigidos pelas outras partes e avisados na entrega.
 
 ## Validação (feita contra as grades prontas do Drive)
@@ -46,3 +49,5 @@ e `heads.py` (detector de cabeças de nota). `refdump.py` lista as notas de uma 
 - **Anos 70** (Sax, compassos 0–74, medley com mudanças de tom e 6/4): 86/90 notas = 95,6%.
   Os 4 erros eram pontos em que eu contrariei o detector; daí veio a regra acima.
 - **Axé 1** (sem grade pronta no Drive): transcrição completa das 3 partes, com 207 compassos → `entregas/Axé 1 - Grade.musicxml`.
+- **Abertura** (medley Uptown Funk / Treasure / Locked out of Heaven, PDF escaneado): Sax completo, com 160 compassos → `entregas/Abertura - Sax.musicxml`.
+  Trompete e trombone aguardam os PDFs.
