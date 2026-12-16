@@ -1,0 +1,76 @@
+title: Pop Rock Abertura
+time: 4/4
+
+@part Sax tenor | clef=G2 | key=3 | transpose=-8,-14
+# ---- PESCADOR DE ILUSÕES ----
+%1 tempo=114 REG |
+%2 @"Pescador de Ilusões" "INTRO" R*8 dbl |
+%10 "VERSO" R*7 dbl |
+%17 "BREQUE" R dbl |
+%18 R*24 dbl |
+%42 "REFRÃO" R*8 dbl |
+%50 "FINAL" R*6 |
+%56 T3/4 R |
+# ---- TEMPO PERDIDO ----
+%57 T2/2 tempo=100h "regência:" e5/2X=1, e5/2X=2, |
+%58 e5/2X=3, e5/2X=4 dbl |
+%59 @"Tempo Perdido" "INTRO" R*16 dbl |
+%75 "Todos os dias..." R*56 dbl |
+%131 "SOLO GUITARRA" R*8 dbl |
+%139 "Veja o sol..." R*56 dbl |
+%195 "E o que foi escondido..." R*12 dbl |
+%207 "Somos tão jovens..." R*12 dbl |
+%219 "SOLO GUITARRA" R*8 dbl |
+# ---- MEU ERRO ----
+%227 K5 tempo=110h @"Meu Erro" "INTRO" rs d5/2. d5/4 | c5/2 f5/2 | b4/1~ | b4/1 |
+%231 d5/2. d5/4 | c5/2 f5/2 | b4/1~ | b4/1 re |
+%235 !fp cresc gn5/1>~ | g5/2. hp/ r/4 dbl |
+%237 "VERSO" R*16 dbl |
+%253 "PONTE" R*8 dbl |
+%261 "REFRÃO" R*10 |
+%271 rs b4/4. c5/8~ c5/4 d5/4 | f5/4. c6/8~ c6/4 b5/4 | e5/1~ | e5/1 re |
+%275 d5/2. d5/4 | c5/2 f5/2 | b4/1~ | b4/1 |
+%279 d5/2. d5/4 | c5/2 f5/2 | b4/1~ | b4/1 |
+%283 !fp cresc gn5/1>~ | g5/1 hp/ |
+# ---- TODA FORMA DE AMOR ----
+%285 T1/4 f5/4~ |
+%286 T4/4 tempo=154 "regência: 1, 2, 3, 4" f5/2. r/4 dbl |
+%287 @"Toda Forma de Amor" "INTRO" R*8 |
+%295 "SOLI (COM GUITARRA)" f5/8( g5/8) b5/4' c6/4> r/8 f5/8>~( |
+%296 f5/8 g5/8) b5/8' d6/8>( c6/8) b5/8 g5/8( f5/8) |
+%297 f5/8( g5/8) b5/4' c6/4> r/8 f5/8>~( |
+%298 f5/8 g5/8) b5/8' d6/8>( c6/8) b5/8 g5/8( f5/8) |
+%299 f5/8( g5/8) b5/4' c6/4> r/8 f5/8>~( |
+%300 f5/8 g5/8) b5/8' d6/8>( c6/8) b5/8 g5/8( f5/8) |
+%301 e5/4.> d5/8>~ d5/4 c5/4>~ |
+%302 c5/8 d5/4.> e5/4> f5/4>' dbl |
+%303 "VERSO 1" R*8 dbl |
+%311 "VERSO 2" R*8 dbl |
+%319 "SOLI (COM GUITARRA)" f5/8( g5/8) b5/4' c6/4> r/8 f5/8>~( |
+%320 f5/8 g5/8) b5/8' d6/8>( c6/8) b5/8 g5/8( f5/8) |
+%321 f5/8( g5/8) b5/4' c6/4> r/8 f5/8>~( |
+%322 f5/8 g5/8) b5/8' d6/8>( c6/8) b5/8 g5/8( f5/8) |
+%323 f5/8( g5/8) b5/4' c6/4> r/8 f5/8>~( |
+%324 f5/8 g5/8) b5/8' d6/8>( c6/8) b5/8 g5/8( f5/8) |
+%325 e5/4.> d5/8>~ d5/4 c5/4>~ |
+%326 c5/8 d5/4.> e5/4> f5/4>' dbl |
+%327 "VERSO 1" R*8 dbl |
+%335 "VERSO 2" R*8 dbl |
+%343 "PONTE (E a gente vive junto...)" R*16 dbl |
+%359 "SOLI (COM GUITARRA)" f5/8( g5/8) b5/4' c6/4> r/8 f5/8>~( |
+%360 f5/8 g5/8) b5/8' d6/8>( c6/8) b5/8 g5/8( f5/8) |
+%361 f5/8( g5/8) b5/4' c6/4> r/8 f5/8>~( |
+%362 f5/8 g5/8) b5/8' d6/8>( c6/8) b5/8 g5/8( f5/8) |
+%363 f5/8( g5/8) b5/4' c6/4> r/8 f5/8>~( |
+%364 f5/8 g5/8) b5/8' d6/8>( c6/8) b5/8 g5/8( f5/8) |
+%365 e5/4.> d5/8>~ d5/4 c5/4>~ |
+%366 c5/8 d5/4.> e5/4> f5/4>' dbl |
+%367 f5/8( g5/8) b5/4' c6/4> r/8 f5/8>~( |
+%368 f5/8 g5/8) b5/8' d6/8>( c6/8) b5/8 g5/8( f5/8) |
+%369 f5/8( g5/8) b5/4' c6/4> r/8 f5/8>~( |
+%370 f5/8 g5/8) b5/8' d6/8>( c6/8) b5/8 g5/8( f5/8) |
+%371 f5/8( g5/8) b5/4' c6/4> r/8 f5/8>~( |
+%372 f5/8 g5/8) b5/8' d6/8>( c6/8) b5/8 g5/8( f5/8) |
+%373 e5/4.> d5/8>~ d5/4 c5/4>~ |
+%374 c5/8 d5/4.> e5/4> f5/4>' |
+%375 b5/1>F fin |

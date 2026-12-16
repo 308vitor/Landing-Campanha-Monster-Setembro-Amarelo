@@ -1,0 +1,58 @@
+# Processo de transcrição: PDF → Grade .musicxml (Banda Living)
+
+Aprendido a partir da pasta de referência no Drive (PDFs por instrumento + "Arquivo xml").
+
+## O que é entregue
+Um único arquivo **`<Música> - Grade.musicxml`** (MusicXML 3.0) com as 3 partes, nesta ordem:
+
+| Parte      | Clave | Transposição no XML            | Armadura          |
+|------------|-------|--------------------------------|-------------------|
+| Sax tenor  | Sol   | diatonic -8, chromatic -14     | a escrita no PDF  |
+| Trompete   | Sol   | diatonic -1, chromatic -2      | a escrita no PDF  |
+| Trombone   | Fá    | nenhuma (som real)             | a escrita no PDF  |
+
+## Convenções observadas nas grades prontas
+- As notas ficam como **alturas escritas** (iguais ao PDF de cada instrumento); a tag `transpose` diz ao programa como soar.
+- **Compasso 1 = regência**: notas em "x" contando 1-2-3-4 (letra/lyric) com o texto "regência:". Se o PDF tem dois compassos de regência (ex: 2/4 com semínimas e depois colcheias), são dois compassos.
+- **Pausas de vários compassos** (o "8", "16"...) são expandidas compasso a compasso, e as 3 partes precisam ter **o mesmo número de compassos**. Os números de compasso no início de cada sistema do PDF servem de checagem.
+- Textos de seção: intro, solo, refrão, ponte... Também barras duplas, ritornelos, casas 1/2, barra final.
+- Dinâmicas (mf, f, mp...), crescendo/decrescendo, acento, staccato, tenuto, marcato, fermata, ligaduras, apojaturas, glissando, scoop e falloff.
+
+## Passo a passo (o que eu faço com cada PDF novo)
+1. `split.py parte.pdf pasta/` corta cada sistema ampliado para ler com precisão.
+2. Eu transcrevo cada parte no formato texto `.grade.txt` (veja `txt2grade.py` e `exemplos/`), com marcadores `%N` nos números de compasso do PDF.
+3. `txt2grade.py musica.grade.txt "Música - Grade.musicxml"` gera o XML e confere:
+   a duração de cada compasso, o número de compassos igual nas 3 partes e os marcadores `%N`.
+4. `render.py` desenha o resultado e eu comparo visualmente com o PDF original.
+
+Ferramentas de leitura: `guides.py` (linhas-guia com o nome de cada altura sobre o sistema), `zoom.py` (amplia um trecho)
+e `heads.py` (detector de cabeças de nota). `refdump.py` lista as notas de uma grade pronta, para comparar.
+
+## Lições aprendidas
+- **Quando o olho e o detector discordam, ampliar o trecho.** Nas músicas estudadas, o detector acertou todas as vezes em que discordou da minha leitura.
+- **Confiar nos números de compasso impressos no início de cada sistema**, não no número da pausa longa.
+  Em Anos 70, a soma das pausas longas dá 1 compasso a mais que a grade.
+- **Medleys**: cada música é uma marca de ensaio com o nome dela (`@"Amor Perfeito"`), quase sempre com mudança de armadura.
+  Às vezes a peça começa no compasso 0 (anacruse/introdução, `start: 0`, sem regência), como em Anos 70.
+- **Partes dobradas**: trompete e sax costumam ser iguais (às vezes em outra oitava), e o trombone faz a mesma linha em som real.
+  Mesmo assim, toda parte é conferida sistema por sistema no PDF dela.
+- **PDF escaneado/borrado** (ex.: Abertura): o detector de pautas falha. Eu meço a linha de cima de cada pauta manualmente e uso `crop2.py`.
+  Ele corta cada sistema em 3 terços ampliados, com linhas-guia de altura. Notas entre linhas são conferidas com zoom.
+- **Pautas pequenas** (Pop Rock Animado/Abertura, espaço entre linhas ~15 px a 300 dpi): `staves.py página.png` mede o espaço.
+  Re-renderizo o PDF em dpi = 300×20/espaço, para cada espaço ficar com 20 px, e uso `crop2.py` com as linhas de cima que o `staves.py` encontra.
+  Em caso de dúvida entre duas alturas, conto os pixels da cabeça direto na página.
+- **Notas azuis** (versão simplificada) entram como notas normais. Notas de "canto" (dicas) e letras são omitidas; só o texto fica.
+- **Andamentos**: `tempo=73.` para semínima pontuada (6/8) e `tempo=100h` para mínima (2/2).
+- **Casa "1.2."** (o trecho repete duas vezes antes da casa 3): `v1,2 … re v1,2e` e depois `v3 … v3o`.
+- **Erros do próprio PDF** (compasso que não soma 4 tempos) são corrigidos pelas outras partes e avisados na entrega.
+
+## Validação (feita contra as grades prontas do Drive)
+- **Ameaça** (3 partes, transcrita só a partir dos PDFs): 231/231 notas e articulações iguais à grade de referência.
+- **Coração Partido** (Sax, com apojaturas, ligaduras, dinâmicas e glissando): 165/165 notas após a revisão.
+  A primeira leitura deu 95,8%. Os erros foram notas na linha de cima da pauta (Fá♯ × Sol) e uma ligadura entre compassos.
+  As duas causas foram corrigidas no processo.
+- **Anos 70** (Sax, compassos 0–74, medley com mudanças de tom e 6/4): 86/90 notas = 95,6%.
+  Os 4 erros eram pontos em que eu contrariei o detector; daí veio a regra acima.
+- **Axé 1** (sem grade pronta no Drive): transcrição completa das 3 partes, com 207 compassos → `entregas/Axé 1 - Grade.musicxml`.
+- **Abertura** (medley Uptown Funk / Treasure / Locked out of Heaven, PDF escaneado): Sax completo, com 160 compassos → `entregas/Abertura - Sax.musicxml`.
+  Trompete e trombone aguardam os PDFs.
