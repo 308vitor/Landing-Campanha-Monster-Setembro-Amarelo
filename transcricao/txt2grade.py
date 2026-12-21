@@ -48,6 +48,7 @@ Diretivas (tokens soltos no compasso, valem na posição em que aparecem):
     v1 v2 v1,2  início de casa (volta) N (v1,2 = casa "1.2.")        v1e  fim da casa (fechada)   v2o fim aberto
     REG         compasso de regência: semínimas em x numeradas 1..n + texto "regência:"
     REG8        idem com colcheias (1..2n)
+    &           segunda voz no compasso (o que vem depois do & é a voz 2, hastes para baixo)
 """
 import re, sys, math
 from fractions import Fraction as Fr
@@ -158,6 +159,8 @@ def build_part(p, head):
         for t in toks:
             if t.startswith('%'):
                 meas['assert_no'] = int(t[1:]); continue
+            if t == '&':
+                events.append(Ev(kind='backup')); continue
             if t.startswith('"'):
                 events.append(Ev(kind='words', text=t[1:-1])); continue
             if t.startswith('@'):
@@ -262,6 +265,11 @@ def build_part(p, head):
             events.append(ev)
         meas['ts'] = ts
         meas['fifths'] = fifths
+        vv = 1
+        for ev in events:
+            if ev.kind == 'backup': vv += 1
+            ev.voice = vv
+        meas['nvoices'] = vv
         if reps > 1:
             out.append(meas)
             for _ in range(reps - 1):
@@ -278,7 +286,19 @@ def build_part(p, head):
 
 
 def beam_groups(ms, beat):
-    """assign beams per beat for notes shorter than quarter"""
+    """assign beams per beat (per voice)"""
+    segs, cur = [], []
+    for ev in ms['events']:
+        if ev.kind == 'backup':
+            segs.append(cur); cur = []
+        else:
+            cur.append(ev)
+    segs.append(cur)
+    for seg in segs:
+        _beam_groups({'events': seg}, beat)
+
+
+def _beam_groups(ms, beat):
     pos = Fr(0)
     groups, cur, curbeat = [], [], None
     for ev in ms['events']:
@@ -342,12 +362,14 @@ def emit(head, parts, built):
       '<page-margins type="both"><left-margin>112</left-margin><right-margin>112</right-margin>'
       '<top-margin>135</top-margin><bottom-margin>112</bottom-margin></page-margins></page-layout></defaults>')
     w('  <part-list>')
-    programs = {'sax': 67, 'trompete': 57, 'trombone': 58}
+    # Notion reconhece o instrumento pelo instrument-sound (como nos próprios exports dele);
+    # sem midi-program, para não trocar o nome por "Sax Tenor en Bb".
+    sounds = {'sax': 'Sax tenor (Jazz)', 'trompete': 'Trompete', 'trombone': 'Trombone'}
     for i, p in enumerate(parts, 1):
-        prog = next((v for k, v in programs.items() if k in p.name.lower()), 1)
+        snd = next((v for k, v in sounds.items() if k in p.name.lower()), p.name)
         w(f'    <score-part id="P{i}"><part-name>{escape(p.name)}</part-name>'
-          f'<score-instrument id="P{i}-I1"><instrument-name>{escape(p.name)}</instrument-name></score-instrument>'
-          f'<midi-instrument id="P{i}-I1"><midi-channel>{i}</midi-channel><midi-program>{prog}</midi-program></midi-instrument></score-part>')
+          f'<score-instrument id="P{i}-I1"><instrument-name>{escape(snd)}</instrument-name><instrument-sound>{escape(snd)}</instrument-sound></score-instrument>'
+          f'<midi-instrument id="P{i}-I1"><midi-channel>{i}</midi-channel></midi-instrument></score-part>')
     w('  </part-list>')
     for i, (p, ms) in enumerate(zip(parts, built), 1):
         w(f'  <part id="P{i}">')
@@ -384,8 +406,11 @@ def emit(head, parts, built):
                     s += '<repeat direction="forward"/>'
                 w('      ' + s + '</barline>')
             mdur = Fr(ts[0] * 4, ts[1])
+            nv = m.get('nvoices', 1)
             for ev in m['events']:
-                if ev.kind == 'words':
+                if ev.kind == 'backup':
+                    w(f'      <backup><duration>{int(mdur * divs)}</duration></backup>')
+                elif ev.kind == 'words':
                     pl = 'below' if getattr(ev, 'below', False) else 'above'
                     w(f'      <direction placement="{pl}"><direction-type><words>{escape(ev.text)}</words></direction-type></direction>')
                 elif ev.kind == 'rehearsal':
@@ -425,11 +450,13 @@ def emit(head, parts, built):
                             s += '<tie type="start"/>'
                         if pt is not None and getattr(ev, 'tied_from', False):
                             s += '<tie type="stop"/>'
-                        s += f'<voice>1</voice><type>{ev.typ}</type>' + '<dot/>' * ev.dots
+                        s += f'<voice>{getattr(ev, "voice", 1)}</voice><type>{ev.typ}</type>' + '<dot/>' * ev.dots
                         if pt is not None and pt[3]:
                             s += f'<accidental>{pt[3]}</accidental>'
                         if ev.tuplet is not None:
                             s += f'<time-modification><actual-notes>{ev.tuplet["actual"]}</actual-notes><normal-notes>{ev.tuplet["normal"]}</normal-notes></time-modification>'
+                        if nv > 1 and pt is not None:
+                            s += '<stem>' + ('up' if getattr(ev, 'voice', 1) == 1 else 'down') + '</stem>'
                         if ev.mods.get('X'):
                             s += '<notehead>x</notehead>'
                         if ci == 0 and hasattr(ev, 'beams'):
@@ -489,15 +516,17 @@ def emit(head, parts, built):
 
 
 def mark_ties(ms):
-    prev = None
+    prevs = {}
     for m in ms:
         for ev in m['events']:
             if ev.kind == 'note' and not ev.grace and not ev.mrest:
+                v = getattr(ev, 'voice', 1)
+                prev = prevs.get(v)
                 if prev is not None and prev.mods.get('tie'):
                     ev.tied_from = True
                 if prev is not None and prev.mods.get('gliss'):
                     ev.gliss_to = True
-                prev = ev
+                prevs[v] = ev
 
 
 def check(parts, built, head):
@@ -510,7 +539,14 @@ def check(parts, built, head):
         for n, m in enumerate(ms, start):
             ts = m['ts']
             want = Fr(ts[0] * 4, ts[1])
-            got = sum((ev.dur for ev in m['events'] if ev.kind == 'note' and not ev.grace and not ev.mrest), Fr(0))
+            gots = {}
+            for ev in m['events']:
+                if ev.kind == 'note' and not ev.grace and not ev.mrest:
+                    gots[getattr(ev, 'voice', 1)] = gots.get(getattr(ev, 'voice', 1), Fr(0)) + ev.dur
+            got = gots.get(1, Fr(0))
+            for vk, vg in gots.items():
+                if vk > 1 and vg != want:
+                    problems.append(f'{p.name} compasso {n} voz {vk}: duração {vg}, esperado {want}')
             hasm = any(ev.kind == 'note' and ev.mrest for ev in m['events'])
             if not hasm and got != want and not (n == start and got < want):
                 problems.append(f'{p.name} compasso {n}: duração {got} semínimas, esperado {want}  [{m["src"]}]')
