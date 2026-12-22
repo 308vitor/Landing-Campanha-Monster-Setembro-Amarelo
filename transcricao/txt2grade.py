@@ -9,6 +9,7 @@ FORMATO DO TEXTO
 ----------------
 Cabeçalho (linhas "chave: valor" antes da primeira parte):
     title: Ameaça               -> work-title "Ameaça - Grade"
+    pickup: 1                   (opcional) 1º compasso incompleto (anacruse) sem renumerar
     start: 0                    (opcional) numeração começa em 0 (compasso 0 = intro/anacruse)
     composer: Banda Living
     time: 4/4                   (fórmula inicial)
@@ -48,6 +49,7 @@ Diretivas (tokens soltos no compasso, valem na posição em que aparecem):
     v1 v2 v1,2  início de casa (volta) N (v1,2 = casa "1.2.")        v1e  fim da casa (fechada)   v2o fim aberto
     REG         compasso de regência: semínimas em x numeradas 1..n + texto "regência:"
     REG8        idem com colcheias (1..2n)
+    SEGNO CODA  sinais de segno / coda (D.S., To Coda: use "texto")
     &           segunda voz no compasso (o que vem depois do & é a voz 2, hastes para baixo)
 """
 import re, sys, math
@@ -161,6 +163,8 @@ def build_part(p, head):
                 meas['assert_no'] = int(t[1:]); continue
             if t == '&':
                 events.append(Ev(kind='backup')); continue
+            if t in ('SEGNO', 'CODA'):
+                events.append(Ev(kind=t.lower())); continue
             if t.startswith('"'):
                 events.append(Ev(kind='words', text=t[1:-1])); continue
             if t.startswith('@'):
@@ -379,7 +383,7 @@ def emit(head, parts, built):
             beat = Fr(4, ts[1]) * (3 if ts[1] == 8 and ts[0] % 3 == 0 else 1)
             beam_groups(m, beat)
             w(f'    <!-- Part {i} | Measure {n} -->')
-            w(f'    <measure number="{n}"' + (' implicit="yes"' if n == 0 else '') + '>')
+            w(f'    <measure number="{n}"' + (' implicit="yes"' if n == 0 or (n == start and head.get('pickup')) else '') + '>')
             attrs = []
             if n == start:
                 attrs.append(f'<divisions>{divs}</divisions>')
@@ -413,6 +417,10 @@ def emit(head, parts, built):
                 elif ev.kind == 'words':
                     pl = 'below' if getattr(ev, 'below', False) else 'above'
                     w(f'      <direction placement="{pl}"><direction-type><words>{escape(ev.text)}</words></direction-type></direction>')
+                elif ev.kind == 'segno':
+                    w('      <direction placement="above"><direction-type><segno/></direction-type><sound segno="s1"/></direction>')
+                elif ev.kind == 'coda':
+                    w('      <direction placement="above"><direction-type><coda/></direction-type><sound coda="c1"/></direction>')
                 elif ev.kind == 'rehearsal':
                     w(f'      <direction placement="above"><direction-type><rehearsal enclosure="square">{escape(ev.text)}</rehearsal></direction-type></direction>')
                 elif ev.kind == 'dyn':
