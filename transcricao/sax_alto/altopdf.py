@@ -663,9 +663,9 @@ def touches(pg,warn):
                 ox=min(a[1],b[1])-max(a[0],b[0]); oy=min(a[3],b[3])-max(a[2],b[2])
                 if ox>.05*S and oy>.08*S and not(a[4]=='|' and b[4]=='|') and not (b[5]==-1 and ox<.05*S):
                     warn.append(f'pág {s.page+1} sist {s.i+1}: {a[4]} toca {b[4]} x={a[0]:.0f} ({ox:.1f}x{oy:.1f})')
-def write(pages,ops,path,title):
+def write(pages,ops,path,title,inst='Sax Alto'):
     from reportlab.pdfgen import canvas
-    cv=canvas.Canvas(path,pagesize=(pages[0].W,pages[0].H)); cv.setTitle(title); cv.setAuthor('Banda Living'); cv.setSubject('Sax Alto')
+    cv=canvas.Canvas(path,pagesize=(pages[0].W,pages[0].H)); cv.setTitle(title); cv.setAuthor('Banda Living'); cv.setSubject(inst)
     for pg,P in zip(pages,ops):
         H=pg.H; cv.setPageSize((pg.W,H)); cv.setStrokeColorRGB(0,0,0); cv.setFillColorRGB(0,0,0); cv.setLineCap(0); lw=None
         for o in sorted(P,key=lambda o:0 if o[0]=='l' else 1):

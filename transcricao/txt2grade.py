@@ -37,7 +37,7 @@ Modificadores (sufixo da nota): >  acento  '  staccato  _ tenuto  ^ marcato
     =txt  letra/lyric (ex: =1)
 Quiálteras: {3 d5/8 e5 f5}  (3 no tempo de 2),  {5:4 ...}, {6:4 ...}
 Diretivas (tokens soltos no compasso, valem na posição em que aparecem):
-    "texto"     texto acima (intro, solo, refrão...)
+    "texto"     texto acima (intro, solo, refrão...)      _"texto"   texto abaixo da pauta
     @A  @"I Will Survive"   marca de ensaio (nome da música no pot-pourri)
     !mf !f !p !ff !sfz ...   dinâmica
     cresc  dim  hp/        início de < , início de > , fim do hairpin
@@ -89,7 +89,7 @@ PITCH_RE = re.compile(r"^([a-gA-G])(##|bb|#|b|n)?(\d)$")
 
 def tokenize(m):
     # keep quoted strings and {tuplet groups} as markers
-    toks = re.findall(r'@"[^"]*"|"[^"]*"|\{\d+(?::\d+)?|\}|<[^>]+>[^\s{}]*|[^\s{}]+', m)
+    toks = re.findall(r'@"[^"]*"|_"[^"]*"|"[^"]*"|\{\d+(?::\d+)?|\}|<[^>]+>[^\s{}]*|[^\s{}]+', m)
     return toks
 
 
@@ -167,6 +167,8 @@ def build_part(p, head):
                 events.append(Ev(kind=t.lower())); continue
             if t.startswith('"'):
                 events.append(Ev(kind='words', text=t[1:-1])); continue
+            if t.startswith('_"'):
+                events.append(Ev(kind='words', text=t[2:-1], below=True)); continue
             if t.startswith('@'):
                 events.append(Ev(kind='rehearsal', text=t[1:].strip('"'))); continue
             if t.startswith('!'):

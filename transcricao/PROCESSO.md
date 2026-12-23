@@ -80,3 +80,20 @@ em Mundo Vai, Ameaça e Medley É O Tchan, as que já foram aprovadas (`APPROVED
 
 Arquivos: `score.py` (lê o desenho do PDF), `alto.py` (transposição e MusicXML), `altopdf.py` (PDF),
 `glyphs.py` (símbolos), `mkfonts.py` e `measure_font.py` (fontes, ver `fonts/LEIAME.txt`).
+
+## Trio de metais com PDF pronto (sem PDF modelo)
+
+Entrada: uma folha só de metais ("Metais Bb") já transcrita em `.grade.txt`. Saída: a grade `.musicxml` com as três
+partes e um PDF por instrumento, no formato da banda. Exemplo completo: `entregas/A Galera/`.
+
+1. `trio/distribuir.py tenor.grade.txt trio.grade.txt ajustes.json` escreve as três partes.
+   - Notas empilhadas (oitavas, terças, sextas) ficam iguais nas três partes, como em Anos 70, Tchan e Abertura.
+   - Trompete lê a mesma linha do tenor; frase de uma nota só que passa do Lá5 desce uma oitava (medido nas 41 grades).
+   - Trombone dobra o som do tenor; nota acima da extensão das outras músicas desce uma oitava.
+   - Acorde de três notas: trompete na melodia, tenor no meio, trombone no baixo.
+   - `ajustes.json` guarda as exceções de cada música, por compasso.
+2. `txt2grade.py trio.grade.txt "Música - Grade.musicxml"`.
+3. `trio/partpdf.py "Música - Grade.musicxml" "Música" pasta/` desenha os PDFs. Margens, distância entre sistemas,
+   espaço por duração, hastes, barras e textos usam as medidas das 41 partes prontas; a página vira em pausa.
+   Ainda não faz: ritornelo e casas, articulações, dinâmica, quiálteras, segunda voz e troca de armadura (o programa para e avisa).
+4. `trio/confere.py "Música - Grade.musicxml" pasta/ "Música"` relê os PDFs e compara cada nota com a grade.
