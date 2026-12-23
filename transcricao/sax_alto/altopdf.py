@@ -5,7 +5,7 @@ again, with the rules measured in the tenor parts.
 Usage: altopdf.py slug [slug ...]   (inputs in drv/, output in out/)"""
 import sys,os,math,collections,copy,json
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-import score,alto
+import score,alto,ortografia
 from glyphs import Glyphs
 from score import O
 G=Glyphs('../fonts/medidas_referencia.json','../fonts/LivingNota.ttf','../fonts/LivingTexto.ttf')
@@ -481,6 +481,23 @@ def rename(r):
         w=pdfmetrics.stringWidth(t,font,r.size*k); o.append(O(t=t,font=r.font,size=r.size,x=x,x1=x+w,y=r.y,w=w)); x+=w
     d=x-(ch[b-1].x1); tail=[O(**{**c,'x':c.x+d,'x1':c.x1+d}) for c in ch[b:]]
     r.chars=ch[:a]+o+tail; r.x1=max(c.x1 for c in r.chars); r.t=''.join(c.t for c in r.chars); r.renamed=True
+def corrige(r,s,head):
+    new=ortografia.certo(r.t); old=r.t
+    if new==old: return
+    a=0
+    while old[a:a+1]==new[a:a+1]!='': a+=1
+    z=0
+    while z<min(len(old),len(new))-a and old[-1-z]==new[-1-z]: z+=1
+    font,k=FONT[r.font]; ch=r.chars; b=len(old)-z; x=ch[a].x; o=[]
+    for t in new[a:len(new)-z]:
+        w=pdfmetrics.stringWidth(t,font,r.size*k); o.append(O(t=t,font=r.font,size=r.size,x=x,x1=x+w,y=r.y,w=w)); x+=w
+    d=x-(ch[b].x if b<len(ch) else ch[-1].x1); c0=-d/2 if head else 0; x1=r.x1
+    r.chars=[O(**{**c,'x':c.x+e,'x1':c.x1+e}) for L,e in((ch[:a],c0),(o,c0),(ch[b:],d+c0)) for c in L]
+    r.x0+=c0; r.x1=max(c.x1 for c in r.chars); r.t=new
+    if not head:                                          # the frame of a section name follows its right edge
+        for q in s.boxes:
+            if ''.join(p[0] for p in q.path)=='mlllh' and q.x0<=r.x0+1 and x1<=q.x1+1 and q.top-3<=r.y-.3*r.size<=q.bottom:
+                m=(q.x0+q.x1)/2; q.path=[(p[0],)+tuple((X+(d if X>m else 0),Y) for X,Y in p[1:]) for p in q.path]; q.x1+=d
 def moved(op,dy):
     if not dy: return op
     k=op[0]
@@ -502,7 +519,7 @@ def tenor_ink(s):
     return B+(s.head_t or [])
 def page_ops(pg,keys,info,warn):
     out=[]; S=pg.S; R=runs_of(pg.txt)
-    for r in R: rename(r)
+    for r in R: rename(r); s=pg.systems[r.sys]; corrige(r,s,r.y<pg.systems[0].top-3.6*S)
     for s in pg.systems: s.tupd=[]; s.itms=[]
     free=[]
     for r in R:
@@ -698,13 +715,13 @@ def write(pages,ops,path,title,inst='Sax Alto'):
         cv.drawText(t); cv.showPage()
     cv.save()
 def build(name,outdir='out'):
-    warn=[]; pages=score.parse(name); root,dt,names,parts,te,al=alto.load(f'drv/xml/{name}.musicxml')
+    warn=[]; pages=score.parse(name); root,dt,names,parts,te,al=alto.load(f'drv/xml/{name}.musicxml'); ortografia.no_xml(root)
     for p in pages:
         for s in p.systems:
             if s.unk: warn.append(f'pág {s.page+1} sist {s.i+1}: não classificado {s.unk[0][0]}')
     info,rep,n=alto.plan(parts[te],parts.get(al),alto.approved(name)); keys=pair(name,pages,parts[te],warn)
     ops=[page_ops(p,keys,info,warn) for p in pages]
-    title=TITLES[name]; os.makedirs(outdir,exist_ok=True); base=f"{outdir}/{title.replace('/',' - ')} - Sax Alto"
+    title=ortografia.certo(TITLES[name]); os.makedirs(outdir,exist_ok=True); base=f"{outdir}/{title.replace('/',' - ')} - Sax Alto"
     write(pages,ops,base+'.pdf',f'{title} - Sax Alto'); alto.apply(parts[te],info); alto.finish(root,dt,te,base+'.musicxml')
     return base,warn,rep
 IDX=json.load(open('drv/index.json')) if os.path.exists('drv/index.json') else {}

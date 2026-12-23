@@ -60,7 +60,7 @@ e `heads.py` (detector de cabeças de nota). `refdump.py` lista as notas de uma 
 ## Sax Alto a partir do Sax Tenor
 
 Entrada: o PDF do Sax Tenor exportado do Notion e o .musicxml da mesma música. Saída: PDF e .musicxml de Sax Alto.
-Na pasta `sax_alto/`, coloque `drv/pdf/<musica>.pdf` e `drv/xml/<musica>.musicxml` e rode `./gerar.sh`; o resultado sai em `out/`.
+Na pasta `sax_alto/`, coloque `drv/pdf/<musica>.pdf` e `drv/xml/<musica>.musicxml` e rode `./gerar.sh`; o resultado sai em `out/`. Os erros de escrita das folhas de origem (nomes de músicas, acentos) são corrigidos pela lista de `sax_alto/ortografia.py`, no PDF, no MusicXML e no nome do arquivo.
 As 41 músicas prontas estão em `alto/`.
 
 **Formatação:** o PDF do tenor serve de molde. Páginas, linhas, compassos por linha, largura dos compassos, títulos,
