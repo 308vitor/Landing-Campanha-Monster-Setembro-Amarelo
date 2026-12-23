@@ -106,3 +106,7 @@ partes e um PDF por instrumento, no formato da banda. Exemplos completos: `entre
 Medley Ivete, decisões de leitura (só o impresso; anotações à mão ficaram de fora): c. 82-84 tinham tempo sobrando ou
 faltando e viraram semicolcheia de pausa no fim; c. 59 ganhou o ponto que falta no Sol natural; c. 87-89 estão com o
 número riscado (lido 3); o compasso vazio do "D.S. al Coda" não conta como compasso.
+
+**Sax Alto dessas músicas:** `trio/para_alto.py tenor.grade.txt ajustes.json "Música - Sax Alto.musicxml"` aplica as regras
+das 41 partes de alto (mesmo som do tenor, oitava acima quando fica grave demais); o PDF sai com o mesmo `partpdf.py`.
+Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes sozinhos soarem em duas vozes.

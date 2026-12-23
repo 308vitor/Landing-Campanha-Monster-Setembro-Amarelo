@@ -3,7 +3,7 @@ ritornelos, casas, segno/coda, dinâmica e ligaduras. Uso: confere.py grade.musi
 import sys,re,collections,pdfplumber
 import xml.etree.ElementTree as ET
 src,pasta,tit=sys.argv[1:4]; r=ET.parse(src).getroot(); nm={p.get('id'):p.findtext('part-name') for p in r.iter('score-part')}
-ST='CDEFGAB'; RT={0xE4E3:'whole',0xE4E4:'half',0xE4E5:'quarter',0xE4E6:'eighth',0xE4E7:'16th'}; HD={0xE0A2,0xE0A3,0xE0A4}; AC={0xE262:'sharp',0xE260:'flat',0xE261:'natural'}
+ST='CDEFGAB'; RT={0xE4E3:'whole',0xE4E4:'half',0xE4E5:'quarter',0xE4E6:'eighth',0xE4E7:'16th'}; HD={0xE0A2,0xE0A3,0xE0A4}; AC={0xE262:'sharp',0xE260:'flat',0xE261:'natural',0xE263:'double-sharp',0xE264:'flat-flat'}
 MK={0xE4A2:'stac',0xE4A3:'stac',0xE4A0:'acc',0xE4A1:'acc',0xE4A4:'ten',0xE4A5:'ten',0xE4C0:'ferm',0xE5D4:'doit',0xE5D7:'fall',0xE047:'segno',0xE048:'coda',0xE536:'sf',0xE539:'sfz'}
 KS={'sharp':[8,5,9,6,3,7,4],'flat':[4,7,3,6,2,5,1]}; bad=0
 for part in r.findall('part'):
@@ -61,7 +61,7 @@ for part in r.findall('part'):
                     for z in sorted([z for z in nx if inn(z[1])],key=lambda z:z[1]):
                         if z[0] in RT: ev.append((z[1],'r',RT[z[0]]))
                         elif z[0] in HD:
-                            k=(bot-z[2])/hs; assert abs(k-round(k))<.08,k; a=[q for q in acc if abs(q[2]-z[2])<.6 and 0<z[1]-q[1]<.5*S]
+                            k=(bot-z[2])/hs; assert abs(k-round(k))<.08,k; a=[q for q in acc if abs(q[2]-z[2])<.6 and 0<z[1]-q[1]<.62*S]
                             h=(round(k),AC[a[0][0]] if a else None); [acc.remove(q) for q in a]
                             if ev and ev[-1][1]=='n' and abs(ev[-1][0]-z[1])<1.6: ev[-1][2].append(h)
                             else: ev.append((z[1],'n',[h]))

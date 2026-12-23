@@ -310,14 +310,16 @@ def notas(s,b,f):
             for h in e.heads:
                 s.g(e.head,e.x,Y(h.k),S)
                 for j in list(range(-2,h.k-1,-2))+list(range(10,h.k+1,2)): led.add(j)
-                if h.acc: s.g(h.acc,e.x-ACCX[h.acc]*S,Y(h.k),.95*S)
+                if h.acc:                                 # acidentes a uma sexta ou menos: o de baixo vai para a esquerda
+                    cima=[q for q in e.heads if q.acc and 0<q.k-h.k<=5]
+                    s.g(h.acc,e.x-(ACCX[h.acc]+(.27 if cima else 0))*S,Y(h.k),.95*S)
                 for d in range(e.dots): r=.05*S; xx=e.x+HW[e.head]*S+(.1+.15*d)*S+(.13*S if up and len(c)==1 and e.type in('eighth','16th') else 0); s.out.append(('dot',xx+r,Y(h.k+(0 if h.k%2 else 1)),r,s.i)); s.ink.append((xx,xx+2*r,Y(h.k+1),Y(h.k),'.'))
             for j in led: s.l(e.x-.107*S,Y(j),e.x+(HW[e.head]+(.18 if e.head=='w' else .097))*S,Y(j),.0156*S)
             hi,lo=e.heads[-1].k,e.heads[0].k; e.a_top=hi
             for a in e.arts:
                 k=rule_art(a,not up,hi if not up else lo); s.g(a,e.x+(.08 if a=='.' else -.03)*S,Y(k),S)
                 if not up: e.a_top=k+.5
-            if e.fermata: s.g('U',e.x-.05*S,Y(max(9.5,hi+5.8)),S)
+            if e.fermata: s.g('U',e.x-.05*S,min(Y(max(9.5,hi+5.8)),Y(e.tip)-.12*S+G.box('U')[1]*S if e.up and e.type!='whole' else 1e9),S)
             if e.falloff: s.g('é',e.x+(.388+(.2 if e.dots else 0))*S,Y(hi)+.088*S,S)
             if e.doit: s.g('⁄',e.x+.53*S,Y(hi)-.062*S,S)
     # quiálteras: número e colchetes do lado da haste
