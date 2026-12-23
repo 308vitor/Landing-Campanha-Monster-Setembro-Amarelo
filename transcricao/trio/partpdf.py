@@ -1,19 +1,20 @@
 """Grade (MusicXML) -> PDF de cada parte no formato da Banda Living, sem precisar de um PDF modelo.
 Medidas (em alturas de pauta S), espaçamento e regras de gravação tirados das 41 partes prontas.
-Uso: partpdf.py grade.musicxml "Título" pasta_saida [--partes 0,1,2] [--S 22]"""
+Uso: partpdf.py grade.musicxml "Título" pasta_saida [--subtitulo "MÚSICA - MÚSICA"] [--arquivo "Nome do arquivo"]
+     [--partes 0,1,2] [--S 22]"""
 import sys,os,re,math,argparse
 import xml.etree.ElementTree as ET
 AQUI=os.path.dirname(os.path.abspath(__file__)); SA=os.path.join(os.path.dirname(AQUI),'sax_alto')
 _c=os.getcwd(); sys.path.insert(0,SA); os.chdir(SA)
-from altopdf import G,write,RISE,ACCX,KSP,SHARPK,FLATK,FONT,sgn
+from altopdf import G,write,RISE,ACCX,KSP,SHARPK,FLATK,FONT,sgn,rule_art
 from score import O
 from reportlab.pdfbase import pdfmetrics
 os.chdir(_c)
 W,H=595.28,841.89; X0,X1=17.01,578.27
 STEPS='CDEFGAB'; ACCT={'sharp':'#','flat':'b','natural':'n','double-sharp':'x','flat-flat':'B'}
 HW={'œ':.336,'˙':.359,'w':.389}
-WD={.125:.62,.25:.75,.5:1.0,.75:1.12,1.0:1.3,1.5:1.45,2.0:1.6,3.0:1.75,4.0:2.1}
-U=.75; TEXTO='TTkJazzTextExtended'
+WD={.125:.62,.25:.75,.5:1.0,2/3:1.1,.75:1.12,1.0:1.3,1.5:1.45,2.0:1.6,3.0:1.75,4.0:2.1}
+U=.75; TEXTO='TTkJazzTextExtended'; TIMES='TimesNewRomanPSMT'
 def tw(t,size,font=TEXTO): f,k=FONT[font]; return pdfmetrics.stringWidth(t,f,size*k)
 def chars(t,x,y,size,font=TEXTO):
     f,k=FONT[font]; o=[]
@@ -21,115 +22,176 @@ def chars(t,x,y,size,font=TEXTO):
     return o
 
 # ------------------------------------------------------------------ leitura
+ARTS={'staccato':'.','accent':'>','tenuto':'-'}
 def ler(part):
-    ms=[]; div=1; clef='G'; key=0; tm=(4,4)
+    ms=[]; div=1; clef='G'; key=0; tm=(4,4); key0=None; wedge=None
     for i,m in enumerate(part.findall('measure')):
-        M=O(i=i,num=m.get('number'),ev=[],texts=[],left=None,right=None,newkey=None,newtime=None); t=0
+        M=O(i=i,num=m.get('number'),ev=[],texts=[],box=None,sinal=None,dyn=[],hair=[],left=None,right=None,vs=None,ve=None,key=None); t=0
+        def nao(q): raise SystemExit(f'c{i+1}: {q} ainda não suportado')
         for e in m:
             if e.tag=='attributes':
                 if e.findtext('divisions'): div=int(e.findtext('divisions'))
                 if e.find('clef') is not None: clef=e.findtext('clef/sign')
                 if e.find('key') is not None:
                     k=int(e.findtext('key/fifths'))
-                    if i and k!=key: raise SystemExit('mudança de armadura ainda não suportada')
-                    key=k
-                if e.find('time') is not None: M.newtime=tm=(int(e.findtext('time/beats')),int(e.findtext('time/beat-type')))
-                if i and e.find('time') is not None: raise SystemExit('mudança de fórmula ainda não suportada')
+                    if i and k!=key: M.key=k
+                    if not k and i: nao('armadura sem acidentes')
+                    key=k; key0=k if key0 is None else key0
+                if e.find('time') is not None:
+                    if i: nao('mudança de fórmula')
+                    tm=(int(e.findtext('time/beats')),int(e.findtext('time/beat-type')))
             elif e.tag=='direction':
-                w=e.find('direction-type/words')
-                if w is None: raise SystemExit(f'c{i+1}: indicação não suportada')
-                M.texts.append((t/div,w.text,e.get('placement')=='below'))
+                for d in e.find('direction-type'):
+                    if d.tag=='words': M.texts.append((t/div,d.text,e.get('placement')=='below'))
+                    elif d.tag=='rehearsal': M.box=d.text
+                    elif d.tag in('segno','coda'): M.sinal=d.tag
+                    elif d.tag=='dynamics': M.dyn.append((t/div,d[0].tag))
+                    elif d.tag=='wedge':
+                        if d.get('type')=='stop': wedge.b=(i,t/div); wedge=None
+                        else: wedge=O(t=d.get('type'),a=(i,t/div)); M.hair.append(wedge)
+                    else: nao(d.tag)
             elif e.tag=='barline':
-                if e.find('repeat') is not None or e.find('ending') is not None: raise SystemExit('ritornelo ainda não suportado')
-                M[e.get('location','right')]=e.findtext('bar-style')
-            elif e.tag=='backup': raise SystemExit(f'c{i+1}: segunda voz não suportada')
+                lo=e.get('location','right'); M[lo]=e.findtext('bar-style') or M[lo]
+                if e.find('repeat') is not None: M[lo]='repeat'
+                v=e.find('ending')
+                if v is not None: M.vs,M.ve=(v.get('number'),M.ve) if v.get('type')=='start' else (M.vs,v.get('type'))
+            elif e.tag=='backup': nao('segunda voz')
             elif e.tag=='note':
-                for x in('grace','time-modification'):
-                    if e.find(x) is not None: raise SystemExit(f'c{i+1}: {x} não suportado')
-                if e.find('notations') is not None and any(c.tag!='tied' for c in e.find('notations')): raise SystemExit(f'c{i+1}: articulação não suportada')
-                d=int(e.findtext('duration')); r=e.find('rest') is not None; h=None
+                if e.find('grace') is not None: nao('apojatura')
+                d=int(e.findtext('duration')); r=e.find('rest') is not None; h=None; no=e.find('notations')
                 if not r:
                     p=e.find('pitch'); s=p.findtext('step'); k=(int(p.findtext('octave'))*7+STEPS.index(s))-(30 if clef=='G' else 18)
-                    h=O(k=k,acc=ACCT.get(e.findtext('accidental')),ts=any(x.get('type')=='start' for x in e.findall('tie')),te=any(x.get('type')=='stop' for x in e.findall('tie')),step=s,alter=int(p.findtext('alter') or 0),oct=int(p.findtext('octave')))
+                    h=O(k=k,acc=ACCT.get(e.findtext('accidental')),ts=any(x.get('type')=='start' for x in e.findall('tie')),te=any(x.get('type')=='stop' for x in e.findall('tie')))
                 if e.find('chord') is not None: M.ev[-1].heads.append(h); continue
-                M.ev.append(O(on=t/div,d=d/div,rest=r,type=e.findtext('type'),dots=len(e.findall('dot')),heads=[h] if h else [],beams={int(b.get('number')):b.text for b in e.findall('beam')},full=r and (e.find('rest').get('measure')=='yes' or len(m.findall('note'))==1)))
-                t+=d
+                E=O(on=t/div,d=d/div,rest=r,type=e.findtext('type'),dots=len(e.findall('dot')),heads=[h] if h else [],beams={int(b.get('number')):b.text for b in e.findall('beam')},arts=[],
+                    full=r and (e.find('rest').get('measure')=='yes' or len(m.findall('note'))==1))
+                tmod=e.find('time-modification')
+                if tmod is not None: E.tup=int(tmod.findtext('actual-notes'))
+                for c in (no if no is not None else []):
+                    if c.tag=='slur': E['slur_'+c.get('type')]=True
+                    elif c.tag=='fermata': E.fermata=True
+                    elif c.tag=='tuplet': E['tup_'+c.get('type')]=True
+                    elif c.tag=='articulations':
+                        for a in c:
+                            if a.tag in ARTS: E.arts.append(ARTS[a.tag])
+                            elif a.tag in('falloff','doit'): E[a.tag]=True
+                            else: nao(a.tag)
+                    elif c.tag!='tied': nao(c.tag)
+                M.ev.append(E); t+=d
         for ev in M.ev: ev.heads.sort(key=lambda h:h.k)
         ms.append(M)
-    return ms,clef,key,tm
+    return ms,clef,key0,tm
 def blocos(ms):
-    """compassos de pausa seguidos viram uma pausa longa (corta em texto e em barra dupla)"""
-    B=[]
+    """compassos de pausa seguidos viram uma pausa longa (corta em texto, barra dupla, casa e ritornelo)"""
+    B=[]; key=None
     for m in ms:
-        r=len(m.ev)==1 and m.ev[0].rest and m.ev[0].full
-        if r and B and B[-1].kind in'HR' and not m.texts and not B[-1].right and not m.left: B[-1].n+=1; B[-1].kind='H'; B[-1].right=m.right; B[-1].ms.append(m); continue
-        B.append(O(kind='R' if r else 'N',n=1,i=m.i,m=m,ms=[m],texts=m.texts,right=m.right,left=m.left,ev=m.ev))
+        r=len(m.ev)==1 and m.ev[0].rest and m.ev[0].full; solto=m.texts or m.box or m.sinal or m.dyn or m.hair or m.left or m.vs or m.key is not None
+        if r and B and B[-1].kind in'HR' and not solto and not B[-1].right and not B[-1].ve: q=B[-1]; q.n+=1; q.kind='H'; q.right=m.right; q.ve=m.ve; q.ms.append(m); continue
+        B.append(O({**m,'kind':'R' if r else 'N','n':1,'ms':[m]}))
     return B
 
 # ------------------------------------------------------------------ larguras
 def folga(e,n):
-    """espaço extra antes da próxima nota: acidente dela ou bandeirola para cima desta"""
-    a=.22 if any(h.acc for h in n.heads) else 0
-    if e.heads and e.type in('16th','eighth') and not e.beams and e.heads[0].k+e.heads[-1].k<8: a+=.12 if n.rest else .16
+    """espaço extra antes da próxima nota: acidente dela, bandeirola para cima, queda"""
+    a=.22 if n and any(h.acc for h in n.heads) else 0
+    if e.heads and n and e.type in('16th','eighth') and not e.beams and e.heads[0].k+e.heads[-1].k<8: a+=.12 if n.rest else .16
+    if e.falloff and e.dots: a+=.2
+    if e.doit: a+=.3
     return a
 def larg(b,S):
     """(fixo, elástico) em S"""
+    fim=.4 if b.right=='repeat' else 0
     if b.kind=='N':
-        fx=.6+(.28 if any(h.acc for h in b.ev[0].heads) else 0); el=0
+        fx=.6+(.28 if any(h.acc for h in b.ev[0].heads) else 0)+fim; el=0
         for j,e in enumerate(b.ev):
-            w=WD.get(e.d) or (1+.5*math.log2(max(e.d,.125)/.5)*.6)
-            el+=w*U
-            if j+1<len(b.ev): fx+=folga(e,b.ev[j+1])
+            el+=(WD.get(round(e.d,6)) or WD.get(e.d) or 1)*U; fx+=folga(e,b.ev[j+1] if j+1<len(b.ev) else None)
+        mt=sum(tw(x,.5*S)/S+.3 for _,x,below in b.texts if not below); el=max(el,mt-fx)
         return fx,el+.12
-    fx,el=(0,4.3) if b.kind=='H' else (0,2.2)
+    el=4.3 if b.kind=='H' else 2.2
     for t,x,below in b.texts:
         if b.kind=='R' and not below: el=max(el,tw(x,.5*S)/S+.35)
-    return fx,el
-def cabeca(key,first):
-    x=.188+1.088; n=abs(key); q='#' if key>0 else 'b'
-    if n: x+=KSP[q]*(n-1); 
+    if b.vs and b.kind=='R': el=max(el,2.4)
+    return fim,el
+def kwid(k): return KSP['#' if k>0 else 'b']*(abs(k)-1)
+def cabeca(key,first,rs=False):
+    x=.188+1.088+(kwid(key) if key else 0)
+    if rs and not first: return x,x+.65+.231+.23
     if first: x+=(.55 if key>0 else .5 if key else -.06); return x,x+.4
-    return x,x+(.2 if n else -.05)
-def linhas(B,key,S,L1s,maxsys):
-    """quebra de sistemas e de página: larguras perto das suas, virada de página em pausa"""
-    n=len(B); F=[larg(b,S) for b in B]; tot=(X1-X0)/S
+    return x,x+(.2 if key else -.05)
+DBL=.1625; LL='light-light'
+def emenda(p,b):
+    """espaço entre a barra de p e o começo da música em b, no meio do sistema"""
+    g=.231+.23 if b.left=='repeat' else .1 if p.right=='repeat' else DBL if p.right==LL else 0
+    if b.key is not None: g+=.25+kwid(b.key)+.2
+    return g
+def linhas(B,key0,S,L1s,nmax):
+    """quebra de sistemas e de páginas: larguras perto das suas, virada de página em pausa"""
+    n=len(B); F=[larg(b,S) for b in B]; tot=(X1-X0)/S; ks=[]; k=key0
+    for b in B: k=b.key if b.key is not None else k; ks.append(k)
+    vol=[0]*(n+1); ab=False                       # casas que atravessam a quebra
+    for j,b in enumerate(B):
+        if ab and not b.vs: vol[j]=1
+        ab=(ab or bool(b.vs)) and not b.ve
+    dentro=[0]*(n+1); ini=None; seg=next((j for j,b in enumerate(B) if b.sinal=='segno'),None)
+    for j,b in enumerate(B):
+        if b.left=='repeat': ini=j
+        if b.right=='repeat':
+            for q in range((ini if ini is not None else 0)+1,j+1): dentro[q]+=4
+            ini=None
+        if seg is not None and any(re.match(r'D\.\s?S',t) for _,t,_ in b.texts):
+            for q in range(seg+1,j+1): dentro[q]+=3
+    E=[0]+[emenda(p,b) for p,b in zip(B,B[1:])]
     def custo(i,j,first):
-        av=tot-cabeca(key,first)[1]-.05*(j-i); fx=sum(f for f,_ in F[i:j]); el=sum(e for _,e in F[i:j]); f=(av-fx)/el
-        if f<.93: return None
+        fim=.43 if j==n else .031+(DBL if B[j-1].right==LL else 0)+(.1 if B[j-1].right=='repeat' else 0)
+        if j<n and B[j].key is not None: fim+=.25+kwid(B[j].key)+.55
+        av=tot-cabeca(ks[i],first,B[i].left=='repeat')[1]-fim-sum(E[i+1:j]); f=(av-sum(a for a,_ in F[i:j]))/sum(b for _,b in F[i:j])
+        if f<.92: return None
         c=(math.log(f/1.1)*4)**2+(2.5 if j-i==1 else 0)
-        if j<n and B[j].texts: c-=.35                      # seção nova começa no sistema
-        if j<n and B[j-1].right: c-=.25
+        if j<n:
+            b=B[j]
+            if b.texts: c-=.35                      # seção nova começa no sistema
+            if B[j-1].right: c-=.25
+            if b.box or b.sinal=='coda': c-=2.5
+            if b.left=='repeat' or b.sinal: c-=.4
+            c+=vol[j]*1.2
         return c
-    def pausa_antes(j):
-        t=0
+    def virada(j):
+        a=0
         for b in reversed(B[:j]):
             for e in reversed(b.ev if b.kind=='N' else [O(rest=True,d=4*b.n)]):
-                if not e.rest: return t
-                t+=e.d
-        return t
-    def virada(j):
-        a=pausa_antes(j); return 0 if a>=8 else .4 if a>=4 else 2 if a>=2 else 5 if a>=1 else 14
-    INF=1e9; best=None
+                if not e.rest: break
+                a+=e.d
+            else: continue
+            break
+        return dentro[j]+(0 if a>=8 else .4 if a>=4 else 2 if a>=2 else 5 if a>=1 else 14)
+    best=None
     for L1 in L1s:
-        D=[{} for _ in range(maxsys+1)]; D[0]={0:(0,None)}
-        for l in range(maxsys):
-            for i,(c0,_) in D[l].items():
+        D={(0,0,0):(0,None)}                      # (compasso, página, linha na página)
+        for i in range(n):
+            for st in sorted(q for q in D if q[0]==i):
+                _,pg,ln=st; c0=D[st][0]; cap=L1 if pg==0 else nmax; mn=L1 if pg==0 else nmax-2
                 for j in range(i+1,min(n,i+9)+1):
-                    c=custo(i,j,l==0)
-                    if c is None: 
+                    c=custo(i,j,i==0)
+                    if c is None:
                         if j>i+1: break
                         continue
-                    if l+1==L1 and j<n: c+=virada(j)
-                    if j not in D[l+1] or c0+c<D[l+1][j][0]: D[l+1][j]=(c0+c,i)
-        for l in range(1,maxsys+1):
-            if n in D[l]:
-                c=D[l][n][0]+(0 if l<=L1 else .25*abs((l-L1)-9))
-                if best is None or c<best[0]:
-                    cut=[n]; q=n
-                    for a in range(l,0,-1): q=D[a][q][1]; cut.append(q)
-                    best=(c,L1,cut[::-1])
+                    q=[((j,pg,ln+1),0)] if ln+1<cap or j==n else []
+                    if j<n and ln+1>=mn: q.append(((j,pg+1,0),virada(j)+.3*(cap-ln-1)))
+                    for s2,x in q:
+                        if s2 not in D or c0+c+x<D[s2][0]: D[s2]=(c0+c+x,st)
+        for st,(c,_) in D.items():
+            if st[0]!=n: continue
+            c+=.6*st[1]+(.25*abs(st[2]-9) if st[1]==1 else 0)
+            if best is None or c<best[0]:
+                q=st; P=[]
+                while q: P.append(q); q=D[q][1]
+                P=P[::-1]; seq=[]
+                for a,b in zip(P,P[1:]):
+                    if a[1]>=len(seq): seq.append([])
+                    seq[a[1]].append((a[0],b[0]))
+                best=(c,seq)
     if not best: raise SystemExit('não coube')
-    return best
+    return best,ks
 
 # ------------------------------------------------------------------ gravação
 class Sis:
@@ -141,41 +203,61 @@ class Sis:
     def l(s,x0,y0,x1,y1,w,note=True):
         s.out.append(('l',x0,y0,x1,y1,w,s.i))
         if note: s.ink.append((min(x0,x1)-w/2,max(x0,x1)+w/2,min(y0,y1)-w/2,max(y0,y1)+w/2,'|'))
+    def path(s,P,w,name,fill=False):
+        s.out.append(('path',P,fill,True,w,0,0,s.i)); q=[p for c in P for p in c[1:]]; s.ink.append((min(p[0] for p in q),max(p[0] for p in q),min(p[1] for p in q),max(p[1] for p in q),name))
 FLAG={.5:1,.75:1,.25:2,.375:2,.125:3}
-def sistema(s,B,key,clef,tm,first,last):
-    S=s.S; Y=s.Y; tot=(X1-X0)/S; hx,hend=cabeca(key,first)
+def armadura(s,key,x,clef):
+    ks=[k-(0 if clef=='G' else 2) for k in (SHARPK if key>0 else FLATK)[:abs(key)]]; q='#' if key>0 else 'b'
+    for j,k in enumerate(ks): s.g(q,x+j*KSP[q]*s.S,s.Y(k),s.S)
+def sistema(s,B,key,clef,tm,first,last,prox=None):
+    S=s.S; Y=s.Y; tot=(X1-X0)/S; rs0=B[0].left=='repeat'; hx,hend=cabeca(key,first,rs0)
     for i in range(5): s.l(X0,Y(2*i),X1,Y(2*i),.0156*S,False)
     s.g('&' if clef=='G' else '?',X0+.188*S,Y(2 if clef=='G' else 6),S)
-    ks=[k-(0 if clef=='G' else 2) for k in (SHARPK if key>0 else FLATK)[:abs(key)]]; q='#' if key>0 else 'b'
-    for j,k in enumerate(ks): s.g(q,X0+(1.276+j*KSP[q])*S,Y(k),S)
+    if key: armadura(s,key,X0+1.276*S,clef)
     if first:
         for v,y in((tm[0],.8),(tm[1],.2)): s.g(str(v),X0+hx*S,s.bot-y*S,S)
-    F=[larg(b,S) for b in B]
-    dbl=[.225 if b.right=='light-light' and j<len(B)-1 else 0 for j,b in enumerate(B)]; fim=.43 if last else .031+(.1625 if B[-1].right=='light-light' else 0)
-    f=(tot-hend-fim-sum(dbl)-sum(a for a,_ in F))/sum(b for _,b in F)
+    bar=lambda x,w=.0625: s.l(x,s.top,x,s.bot,w*S,False)
+    def pontos(x):
+        for k in(5,3): r=.0625*S; s.out.append(('dot',x+r,Y(k),r,s.i))
+    def abre(x): bar(x,.2); bar(x+.231*S); pontos(x+.35*S)
+    F=[larg(b,S) for b in B]; E=[0]+[emenda(p,b) for p,b in zip(B,B[1:])]
+    nk=prox.key if prox is not None else None; ult=B[-1].right
+    fim=.43 if last else .031+(DBL if ult==LL else 0)+(.1 if ult=='repeat' else 0)
+    if nk is not None: fim+=.25+kwid(nk)+.55
+    f=(tot-hend-fim-sum(E)-sum(a for a,_ in F))/sum(b for _,b in F)
+    if rs0: abre(X0+(hx+.65)*S)
     x=X0+hend*S
     for j,(b,(fx,el)) in enumerate(zip(B,F)):
-        b.xl=x; w=(fx+el*f)*S; b.xr=x+w; x=b.xr+dbl[j]*S; b.f=f
-        bar=lambda x,w=.0625: s.l(x,s.top,x,s.bot,w*S,False)
-        if j==len(B)-1:
-            if last: bar(X1-.3625*S); bar(X1-.1*S,.2)
+        if j:
+            p=B[j-1]; xb=p.xr
+            if b.left=='repeat': abre(xb)
+            elif p.right=='repeat': pass
             else:
-                bar(X1-.031*S)
-                if b.right=='light-light': bar(X1-(.031+.1625)*S)
-        else:
-            bar(b.xr)
-            if b.right=='light-light': bar(b.xr+.1625*S)
+                bar(xb)
+                if p.right==LL: bar(xb+DBL*S)
+            x=xb+E[j]*S; b.xb=xb
+            if b.key is not None: armadura(s,b.key,x-(kwid(b.key)+.2)*S,clef)
+        else: b.xb=X0+(hx+.25)*S if not first else x-.1*S
+        b.xl=x; b.xr=x+(fx+el*f)*S; b.f=f
+        if b.right=='repeat': bar(b.xr-.0*S,.2); bar(b.xr-.231*S); pontos(b.xr-.475*S)
+        xr=b.xr-(.45*S if b.right=='repeat' else 0)
+        if j==len(B)-1:
+            if last: bar(X1-.3625*S); bar(X1-.1*S,.2); b.xr=X1-.1*S
+            elif b.right!='repeat':
+                bar(b.xr)
+                if b.right==LL: bar(b.xr+DBL*S)
+            if nk is not None: armadura(s,nk,b.xr+((DBL if ult==LL else 0)+.25)*S,clef)
         if b.kind=='H':
-            a,c=b.xl+.53*S,b.xr-.48*S; y=s.bot-.5*S; s.l(a,y,c,y,.175*S)
+            a,c=b.xl+.53*S,xr-.48*S; y=s.bot-.5*S; s.l(a,y,c,y,.175*S)
             for q_ in(a,c): s.l(q_,y-.175*S,q_,y+.175*S,.075*S)
             d=str(b.n); g=[G.box(z) for z in d]; adv=.25; wd=adv*(len(d)-1)+g[-1][2]-g[0][0]; cx=(a+c)/2-(wd/2+g[0][0])*S
             for z,ch in enumerate(d): s.g(ch,cx+z*adv*S,s.bot-1.43*S,S)
-        elif b.kind=='R': g=G.box('\uf0b7'); s.g('\uf0b7',(b.xl+b.xr)/2-(g[0]+g[2])/2*S,s.bot-.5*S,S)
+        elif b.kind=='R': g=G.box('\uf0b7'); s.g('\uf0b7',(b.xl+xr)/2-(g[0]+g[2])/2*S,s.bot-.5*S,S)
         else: notas(s,b,f)
 def notas(s,b,f):
     S=s.S; Y=s.Y; ev=b.ev; x=b.xl+.6*S+(.28*S if any(h.acc for h in ev[0].heads) else 0)
     for j,e in enumerate(ev):
-        e.x=x; w=WD.get(e.d) or 1
+        e.x=x; w=WD.get(round(e.d,6)) or WD.get(e.d) or 1
         x+=w*U*f*S+(folga(e,ev[j+1])*S if j+1<len(ev) else 0)
     groups=[]; cur=None
     for e in ev:
@@ -231,12 +313,33 @@ def notas(s,b,f):
                 if h.acc: s.g(h.acc,e.x-ACCX[h.acc]*S,Y(h.k),.95*S)
                 for d in range(e.dots): r=.05*S; xx=e.x+HW[e.head]*S+(.1+.15*d)*S+(.13*S if up and len(c)==1 and e.type in('eighth','16th') else 0); s.out.append(('dot',xx+r,Y(h.k+(0 if h.k%2 else 1)),r,s.i)); s.ink.append((xx,xx+2*r,Y(h.k+1),Y(h.k),'.'))
             for j in led: s.l(e.x-.107*S,Y(j),e.x+(HW[e.head]+(.18 if e.head=='w' else .097))*S,Y(j),.0156*S)
+            hi,lo=e.heads[-1].k,e.heads[0].k; e.a_top=hi
+            for a in e.arts:
+                k=rule_art(a,not up,hi if not up else lo); s.g(a,e.x+(.08 if a=='.' else -.03)*S,Y(k),S)
+                if not up: e.a_top=k+.5
+            if e.fermata: s.g('U',e.x-.05*S,Y(max(9.5,hi+5.8)),S)
+            if e.falloff: s.g('é',e.x+(.388+(.2 if e.dots else 0))*S,Y(hi)+.088*S,S)
+            if e.doit: s.g('⁄',e.x+.53*S,Y(hi)-.062*S,S)
+    # quiálteras: número e colchetes do lado da haste
+    q=[]
+    for e in ev:
+        if e.tup_start: q=[e]
+        elif q: q.append(e)
+        if e.tup_stop:
+            n=[z for z in q if not z.rest]; up=n[0].up; hs=[z.tip for z in n]; z=.45*S; xa,xb=q[0].x,q[-1].x+.34*S; xc=(xa+xb)/2-tw(str(e.tup),z)/2
+            y=Y(max(hs))-.2*S if up else Y(min(hs))+.51*S; s.out+=chars(str(e.tup),xc,y,z); s.ink.append((xc,xc+tw(str(e.tup),z),y-.75*z,y,'3'))
+            if not n[0].beams:
+                yl,yh=(y-.14*S,y-.33*S) if not up else (y-.33*S,y-.14*S)
+                for a,b_ in((xa,xc-.06*S),(xb,xc+tw(str(e.tup),z)+.08*S)): s.path([('m',(a,yh)),('l',(a,yl)),('l',(b_,yl))],.047*S,'[')
+            q=[]
 def ligaduras(s,B,prox):
-    """ligaduras de prolongamento; prox = primeiro evento do sistema seguinte"""
+    """ligaduras de prolongamento e de expressão; prox = primeiro evento do sistema seguinte"""
     S=s.S; E=[e for b in B if b.kind=='N' for e in b.ev]
-    def arc(xa,xb,k,up):
-        L=xb-xa; sg=1 if up else -1; y=s.Y(k+sg*1.7); h=min(max(.2*L,.134*S),.3*S)*sg; th=.045*S*sg
-        a,b,c,d=(xa,y),(xa+.2*L,y-h),(xb-.2*L,y-h),(xb,y); s.out.append(('path',[('m',a),('c',b,c,d),('c',(c[0],c[1]+th),(b[0],b[1]+th),a),('h',)],True,True,.25,0,0,s.i)); s.ink.append((xa,xb,min(y,y-h*.75),max(y,y-h*.75),'~'))
+    def arc(xa,xb,k,up,kb=None,c=1.7,w=.25,hh=None,t=.2):
+        L=xb-xa; sg=1 if up else -1; ya=s.Y(k+sg*c); yb=s.Y((k if kb is None else kb)+sg*c); h=(hh or min(max(.2*L,.134*S),.3*S))*sg; th=.045*S*sg if hh is None else .031*S*sg
+        a,b,q,d=(xa,ya),(xa+t*L,ya+(yb-ya)*t-h),(xb-t*L,yb-(yb-ya)*t-h),(xb,yb); s.out.append(('path',[('m',a),('c',b,q,d),('c',(q[0],q[1]+th),(b[0],b[1]+th),a),('h',)],True,True,w,0,0,s.i))
+        ys=[ya,yb,(ya+yb)/2-h*.75]; s.ink.append((xa,xb,min(ys),max(ys),'~'))
+    sl=None
     for j,e in enumerate(E):
         if e.rest: continue
         for h in e.heads:
@@ -247,52 +350,131 @@ def ligaduras(s,B,prox):
                     assert prox and any(q.k==h.k and q.te for q in prox.heads); arc(e.x+.16*S,X1-.12*S,h.k,up)
                 else: assert any(q.k==h.k and q.te for q in n.heads),'ligadura solta'; arc(e.x+.16*S,n.x+.15*S,h.k,up)
             if h.te and j==0: arc(e.x-.5*S,e.x+.15*S,h.k,up)
-def textos(s,B):
-    """indicações .5S; sobem até ficarem livres das notas e dos números"""
-    S=s.S; z=.5*S; done=[]; W_=[]
+        if e.slur_stop:
+            assert sl is not None,'ligadura de expressão cortada'; q=E[sl:j+1]; up=not all(z.up for z in q if not z.rest); m=[z.heads[-1 if up else 0].k for z in q if not z.rest]
+            arc(q[0].x+.17*S,e.x+.17*S,m[0],up,m[-1],2.1,.55,max(.2,.09*(e.x-q[0].x)/S)*S); sl=None
+        if e.slur_start: sl=j
+def bate(s,x0,x1,y0,y1,L=()):
+    f=lambda k:.35*s.S if k[4].isdigit() else 0
+    return any(k[0]-f(k)<x1 and k[1]+f(k)>x0 and k[2]<y1 and k[3]>y0 for k in s.ink)
+def sinais(s,B,ultimo):
+    """casas, dinâmica, segno, coda, textos e nome da música: sobem (ou descem) até ficarem livres"""
+    S=s.S; pos={}
+    for b in B:                                   # compasso, tempo -> x
+        for q,m in enumerate(b.ms): pos[m.i]=b
+    def xem(i,on,fim=False):
+        b=pos[i]
+        if b.kind=='N':
+            for e in b.ev:
+                if e.on>=on-1e-6: return e.x
+        return b.xr if on or b.kind!='N' else b.xl
+    # dinâmica embaixo
+    for b in B:
+        base=0
+        for on,d in b.dyn:
+            t={'sf':'sf','sfz':'ß','mf':'F','mp':'P','f':'f','p':'p','ff':'ƒ','fp':'Í'}[d]; g=G.box(t); x=xem(b.i,on)-.1*S; y=s.bot+.78*S
+            while bate(s,x+g[0]*S,x+g[2]*S,y-g[3]*S-.08*S,y-g[1]*S): y+=.5
+            s.g(t,x,y,S)
+        for h in b.hair:
+            assert h.b[0] in pos,'crescendo atravessa o sistema'
+            xa=xem(*h.a); xb=xem(*h.b)-.25*S if pos[h.b[0]].kind=='N' and h.b[1]<4 else pos[h.b[0]].xr-.15*S; hh=.1875*S; y=s.bot+.41*S
+            if h.b[1]>=4: xb=max([e.x for e in pos[h.b[0]].ev if e.rest] or [xb])-.25*S
+            while bate(s,xa,xb,y-hh-.1*S,y+hh): y+=.5
+            s.path([('m',(xb,y-hh)),('l',(xa,y)),('l',(xb,y+hh))] if h.t=='crescendo' else [('m',(xa,y-hh)),('l',(xb,y)),('l',(xa,y+hh))],.5,'<')
+    # casas de repetição
+    a=s.casa; ab=None
+    for j,b in enumerate(B):
+        if b.vs: ab=(b.xb+.03*S,b.vs,True)
+        elif j==0 and a: ab=(b.xb+.03*S,None,False)
+        if ab and (b.ve or j==len(B)-1):
+            xa,n,_=ab; xb=b.xr-(.231*S if b.right=='repeat' else 0); fecha=b.ve=='stop'
+            y=s.top-.4375*S
+            while bate(s,xa,xb+.05*S,y-.5625*S,y+.02*S): y-=.0625*S
+            P=([('m',(xa,y)),('l',(xa,y-.5625*S))] if n else [('m',(xa,y-.5625*S))])+[('l',(xb,y-.5625*S))]+([('l',(xb,y))] if fecha else [])
+            s.out.append(('path',P,False,True,.05*S,0,0,s.i)); s.ink.append((xa,xb,y-.6*S,y-.52*S,'casa'))
+            if n: t=n.replace(', ','.')+'.'; s.out+=chars(t,xa+.094*S,y,.55*S); s.ink.append((xa,xa+.094*S+tw(t,.55*S),y-.55*S,y,'casan'))
+            if fecha: s.ink.append((xb-.03*S,xb+.03*S,y-.6*S,y,'casaf'))
+            if b.ve: ab=None
+    s.aberta=bool(ab)
+    # segno e coda
+    for b in B:
+        if b.sinal:
+            t,k={'segno':('%',1.9),'coda':('ﬁ',2.067)}[b.sinal]; g=G.box(t); x=(b.xb+.075*S) if b is not B[0] else b.xl-.55*S; y=s.bot-k*S; w=1.14*S+(tw('Coda',.6*S,'Helvetica') if b.sinal=='coda' else 0)
+            while bate(s,x+g[0]*S,x+w,y-g[3]*S,y-g[1]*S+.06*S): y-=.5
+            s.g(t,x,y,S)
+            if b.sinal=='coda': s.out+=chars('Coda',x+1.14*S,y-.075*S,.6*S,'Helvetica'); s.ink.append((x+1.14*S,x+w,y-.6*S,y,'Coda'))
+    # textos
+    z=.5*S; W_=[]
     for b in B:
         for on,t,below in b.texts:
             w=tw(t,z); x=b.xl+(.14*S if b.kind!='N' else .25*S)
+            dir_=re.match(r'(To Coda|D\.\s?[SC]\.)',t)
             if below: x=max(b.ev[0].x,b.xr-w-.35*S) if b.kind=='N' else x
+            elif dir_: x=b.xr-w
+            elif b.sinal and on==0: x=b.xb+(1.2 if b.sinal=='segno' else 3.2)*S
             x=min(x,X1-w-.05*S); y=(s.top-.3*S) if not below else s.bot+.75*S
-            def hit(y):
-                a=(x-.8,x+w+.8,y-.72*z-.1*S,y+.08*z+.1*S) if not below else (x-.8,x+w+.8,y-.72*z-.12*S,y+.1*z)
-                return [k for k in s.ink+done if k[0]-(.35*S if k[4].isdigit() else 0)<a[1] and k[1]+(.35*S if k[4].isdigit() else 0)>a[0] and k[2]<a[3] and k[3]>a[2]]
-            for _ in range(200):
-                if not hit(y): break
+            for _ in range(300):
+                if not bate(s,x-.8,x+w+.8,y-.72*z-(.1 if not below else .12)*S,y+(.08*z+.1*S if not below else .1*z)): break
                 y+=(.5 if below else -.5)
-            done.append((x,x+w,y-.72*z,y+.08*z,'txt')); s.out+=chars(t,x,y,z); W_.append((t,round(((s.top-y) if not below else (y-s.bot))/S,2)))
-    s.ink+=done; return W_
+            s.ink.append((x,x+w,y-.72*z,y+.08*z,'txt')); s.out+=chars(t,x,y,z); W_.append((t,round(((s.top-y) if not below else (y-s.bot))/S,2)))
+    # nome da música na caixa
+    for b in B:
+        if b.box:
+            z2=14*S/22; w=tw(b.box,z2)+2.4*S/22; x=b.xl+.15*S if b is not B[0] or not s.num else b.xl-1.5*S; y1=s.top-.71*S; h=16*S/22
+            if s.num and b is B[0]: x=max(x,X0+.14*S+tw(str(s.num),.55*S)+.35*S)
+            while bate(s,x-.1*S,x+w+.1*S,y1-h,y1+.12*S): y1-=.5
+            s.path([('m',(x,y1-h)),('l',(x+w,y1-h)),('l',(x+w,y1)),('l',(x,y1)),('h',)],1.0,'caixa'); s.out+=chars(b.box,x+1.5*S/22,y1-2.5*S/22,z2); W_.append((f'[{b.box}]',round((s.top-y1)/S,2)))
+    return W_
 
-def fazer(part,titulo,inst,saida,S=22,alto1=None):
-    ms,clef,key,tm=ler(part); B=blocos(ms); c,L1,cut=linhas(B,key,S,(8,9),19)
-    pags=[]; ops=[]; log=[]; n=len(cut)-1; y1=145.0 if L1==9 else 158.0; gap=3.58*S
-    seqs=[(a,b) for a,b in zip(cut,cut[1:])]; pg=[seqs[:L1]]+([seqs[L1:]] if n>L1 else [])
-    if len(pg)>1 and len(pg[1])>10: raise SystemExit('mais de 2 páginas')
-    for pi,q in enumerate(pg):
-        out=[]; top=y1 if pi==0 else 66.0; sy=[]
-        for si,(a,b) in enumerate(q):
-            s=Sis(S,top+si*gap,out,si); sy.append((s,B[a:b])); glob=si+(0 if pi==0 else L1)
-            sistema(s,B[a:b],key,clef,tm,glob==0,b==len(B)); nx=next((e for c_ in B[b:b+1] if c_.kind=='N' for e in c_.ev),None); ligaduras(s,B[a:b],nx)
-            log.append((pi+1,si+1,f'c{B[a].i+1}-{B[b-1].i+B[b-1].n}',round(B[a].f,2)))
-            log[-1]+=(textos(s,B[a:b]),)
-            if glob: s.out+=chars(str(B[a].i+1),X0+.14*S,s.top-.8*S,.55*S); s.ink.append((X0+.14*S,X0+.14*S+tw(str(B[a].i+1),.55*S),s.top-1.2*S,s.top-.8*S,'num'))
-        for (u,_),(v,_) in zip(sy,sy[1:]):        # nada de um sistema pode encostar no outro
+def fazer(part,titulo,inst,saida,S=22,sub=None):
+    ms,clef,key,tm=ler(part); B=blocos(ms); (c,seqs),ks=linhas(B,key,S,(8,9),10)
+    n=len(B); log=[]; ops=[]; pags=[]; GAP=3.58*S; ini=0; casa=False
+    for pi,q in enumerate(seqs):
+        def desenha(tops,casa):
+            out=[]; sy=[]; tx=[]
+            for si,(a,b) in enumerate(q):
+                s=Sis(S,tops[si],out,si); s.num=B[a].i+1 if a else None; s.casa=casa; bb=B[a:b]; prox=B[b] if b<n else None
+                key_=ks[a]
+                sistema(s,bb,key_,clef,tm,a==0,b==n,prox); nx=next((e for e in prox.ev),None) if prox is not None and prox.kind=='N' else None; ligaduras(s,bb,nx)
+                if a: t=str(s.num); s.out+=chars(t,X0+.14*S,s.top-.8*S,.55*S); s.ink.append((X0+.14*S,X0+.14*S+tw(t,.55*S),s.top-1.25*S,s.top-.8*S,'num'))
+                tx.append(sinais(s,bb,b==n)); casa=s.aberta; sy.append(s)
+            return out,sy,tx,casa
+        # 1ª passada: quanto cada sistema precisa de distância do anterior
+        _,sy,_,_=desenha([1000*i for i in range(len(q))],casa); gaps=[]
+        for u,v in zip(sy,sy[1:]):
+            need=0
             for a in u.ink:
                 for b_ in v.ink:
-                    if min(a[1],b_[1])-max(a[0],b_[0])>0 and a[3]+.15*S>b_[2]: log.append(('ENCOSTA',pi+1,u.i+1,a[4],b_[4],round(a[3]-b_[2],1)))
+                    if min(a[1],b_[1])-max(a[0],b_[0])>-.1*S: need=max(need,(a[3]-u.top)-(b_[2]-v.top)+.2*S)
+            gaps.append(max(GAP,need))
+        alto=max([0]+[sy[0].top-k[2] for k in sy[0].ink])
+        y0=(118+max(alto,.9*S) if sub else 112+max(alto,1.35*S)) if pi==0 else 46+max(alto,.9*S)
+        if pi==0 and not sub and len(q)<=8: y0=max(y0,158)
+        sobra=806-S-1.0*S-(y0+sum(gaps))
+        if sobra<0:                               # aperta só o que tem folga
+            fl=[g-max(3.2*S,0) for g in gaps]; gaps=[g+sobra*max(0,f)/sum(max(0,z) for z in fl) for g,f in zip(gaps,fl)]; log.append(('APERTOU',pi+1,round(sobra,1)))
+        elif pi<len(seqs)-1 and gaps and sobra>.05*S*len(gaps): gaps=[g+min(.12*S,sobra/len(gaps)) for g in gaps]
+        tops=[y0]
+        for g in gaps: tops.append(tops[-1]+g)
+        out,sy,tx,casa=desenha(tops,casa)
+        for si,(a,b) in enumerate(q): log.append((pi+1,si+1,f'c{B[a].i+1}-{B[b-1].i+B[b-1].n}',round(B[a].f,2),tx[si]))
+        for u,v in zip(sy,sy[1:]):
+            for a in u.ink:
+                for b_ in v.ink:
+                    if min(a[1],b_[1])-max(a[0],b_[0])>0 and a[3]+.08*S>b_[2]: log.append(('ENCOSTA',pi+1,u.i+1,a[4],b_[4],round(a[3]-b_[2],1)))
         if pi==0:
             z=44.0
             while tw(titulo,z)>330: z-=.5
-            out+=chars(titulo,W/2-tw(titulo,z)/2+1,73,z)+chars(inst,X0,56.1,16.0,'TimesNewRomanPSMT')
-            t='Banda Living'; out+=chars(t,X1-tw(t,16.0,'TimesNewRomanPSMT'),60,16.0,'TimesNewRomanPSMT')
+            out+=chars(titulo,W/2-tw(titulo,z)/2+1,73,z)+chars(inst,X0,56.1,16.0,TIMES)
+            t='Banda Living'; out+=chars(t,X1-tw(t,16.0,TIMES),60,16.0,TIMES)
+            if sub: out+=chars(sub,W/2-tw(sub,14,TIMES)/2,97.5,14,TIMES)
         else: t=str(pi+1); out+=chars(t,W/2-tw(t,12.1)/2,827,12.1)
         pags.append(O(W=W,H=H,S=S)); ops.append(out)
     write(pags,ops,saida,f'{titulo} - {inst}',inst); return log
 if __name__=='__main__':
-    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--partes',default=''); ap.add_argument('--S',type=float,default=22)
+    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--arquivo'); ap.add_argument('--partes',default=''); ap.add_argument('--S',type=float,default=22)
     a=ap.parse_args(); r=ET.parse(a.src).getroot(); nm={p.get('id'):p.findtext('part-name') for p in r.iter('score-part')}; os.makedirs(a.dst,exist_ok=True)
     for i,p in enumerate(r.findall('part')):
         if a.partes and str(i) not in a.partes.split(','): continue
-        inst=nm[p.get('id')]; f=f'{a.dst}/{a.titulo} - {inst}.pdf'; print(f)
-        for l in fazer(p,a.titulo,inst,f,a.S): print('   ',*l)
+        inst=nm[p.get('id')]; f=f'{a.dst}/{a.arquivo or a.titulo} - {inst}.pdf'; print(f)
+        for l in fazer(p,a.titulo,inst,f,a.S,a.subtitulo): print('   ',*l)

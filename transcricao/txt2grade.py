@@ -13,6 +13,7 @@ Cabeçalho (linhas "chave: valor" antes da primeira parte):
     start: 0                    (opcional) numeração começa em 0 (compasso 0 = intro/anacruse)
     composer: Banda Living
     time: 4/4                   (fórmula inicial)
+    beams: half                 (opcional) colcheias ligadas por meio compasso no 4/4, como o Notion
 
 Cada parte começa com:
     @part Sax tenor | clef=G2 | key=-1 | transpose=-8,-14
@@ -32,7 +33,7 @@ Notas:  <altura><oitava>/<dur>[pontos][mods]
     g:f#5/16 = nota de apojatura (grace)
 Modificadores (sufixo da nota): >  acento  '  staccato  _ tenuto  ^ marcato
     ~ ligadura (tie) para a próxima   ( início de ligadura de expressão   ) fim
-    F fermata   X cabeça em x   S scoop   D falloff   L glissando até a próxima nota
+    F fermata   X cabeça em x   S scoop   D falloff   O doit   L glissando até a próxima nota
     M mordente   W mordente superior   T trinado
     =txt  letra/lyric (ex: =1)
 Quiálteras: {3 d5/8 e5 f5}  (3 no tempo de 2),  {5:4 ...}, {6:4 ...}
@@ -255,6 +256,7 @@ def build_part(p, head):
                 elif ch == 'X': md['X'] = True
                 elif ch == 'S': md['scoop'] = True
                 elif ch == 'D': md['falloff'] = True
+                elif ch == 'O': md['doit'] = True
                 elif ch == 'L': md['gliss'] = True
                 elif ch == 'M': md['mordent'] = True
                 elif ch == 'W': md['invmordent'] = True
@@ -291,7 +293,7 @@ def build_part(p, head):
     return out
 
 
-def beam_groups(ms, beat):
+def beam_groups(ms, beat, half=False):
     """assign beams per beat (per voice)"""
     segs, cur = [], []
     for ev in ms['events']:
@@ -301,16 +303,26 @@ def beam_groups(ms, beat):
             cur.append(ev)
     segs.append(cur)
     for seg in segs:
-        _beam_groups({'events': seg}, beat)
+        _beam_groups({'events': seg}, beat, half)
 
 
-def _beam_groups(ms, beat):
+def _beam_groups(ms, beat, half=False):
     pos = Fr(0)
+    only8 = {}   # metade do compasso só com colcheias: uma barra só (4/4)
+    if half:
+        for ev in ms['events']:
+            if ev.kind != 'note' or ev.grace or ev.mrest:
+                continue
+            h = int(pos // 2)
+            only8[h] = only8.get(h, True) and (ev.typ not in ('16th', '32nd', '64th') and not (ev.typ == 'eighth' and ev.dots) and ev.tuplet is None)
+            pos += ev.dur
+        pos = Fr(0)
     groups, cur, curbeat = [], [], None
     for ev in ms['events']:
         if ev.kind != 'note' or ev.grace or ev.mrest:
             continue
-        b = int(pos // beat)
+        h = int(pos // 2)
+        b = ('h', h) if only8.get(h) else int(pos // beat)
         beamable = (not ev.rest and not ev.mrest and ev.typ in ('eighth', '16th', '32nd', '64th'))
         if not beamable or b != curbeat:
             if len(cur) > 1: groups.append(cur)
@@ -319,7 +331,7 @@ def _beam_groups(ms, beat):
             if not cur: curbeat = b
             cur.append(ev)
         pos += ev.dur
-        if pos % beat == 0 and pos > 0:
+        if pos % (2 if only8.get(h) else beat) == 0 and pos > 0:
             if len(cur) > 1: groups.append(cur)
             cur, curbeat = [], None
     if len(cur) > 1: groups.append(cur)
@@ -383,7 +395,7 @@ def emit(head, parts, built):
         for n, m in enumerate(ms, start):
             ts = m['ts']
             beat = Fr(4, ts[1]) * (3 if ts[1] == 8 and ts[0] % 3 == 0 else 1)
-            beam_groups(m, beat)
+            beam_groups(m, beat, head.get('beams') == 'half' and ts == (4, 4))
             w(f'    <!-- Part {i} | Measure {n} -->')
             w(f'    <measure number="{n}"' + (' implicit="yes"' if n == 0 or (n == start and head.get('pickup')) else '') + '>')
             attrs = []
@@ -483,7 +495,7 @@ def emit(head, parts, built):
                             for _ in range(ev.mods.get('slur_start', 0)):
                                 nots.append('<slur type="start" number="1"/>')
                             if getattr(ev, 'tup_start', False):
-                                nots.append('<tuplet type="start" bracket="no"/>')
+                                nots.append('<tuplet type="start" bracket="%s"/>' % ('yes' if ev.typ in ('quarter', 'half') else 'no'))
                             if getattr(ev, 'tup_stop', False):
                                 nots.append('<tuplet type="stop"/>')
                             if ev.mods.get('gliss'):
@@ -493,7 +505,7 @@ def emit(head, parts, built):
                             if ev.mods.get('fermata'):
                                 nots.append('<fermata type="upright"/>')
                             for k, tag in (('accent', 'accent'), ('staccato', 'staccato'), ('tenuto', 'tenuto'),
-                                           ('strong', 'strong-accent type="up"'), ('scoop', 'scoop'), ('falloff', 'falloff')):
+                                           ('strong', 'strong-accent type="up"'), ('scoop', 'scoop'), ('falloff', 'falloff'), ('doit', 'doit')):
                                 if ev.mods.get(k):
                                     arts.append(f'<{tag}/>')
                         if arts:

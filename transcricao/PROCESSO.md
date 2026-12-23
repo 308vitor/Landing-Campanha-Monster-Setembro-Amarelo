@@ -84,7 +84,8 @@ Arquivos: `score.py` (lê o desenho do PDF), `alto.py` (transposição e MusicXM
 ## Trio de metais com PDF pronto (sem PDF modelo)
 
 Entrada: uma folha só de metais ("Metais Bb") já transcrita em `.grade.txt`. Saída: a grade `.musicxml` com as três
-partes e um PDF por instrumento, no formato da banda. Exemplo completo: `entregas/A Galera/`.
+partes e um PDF por instrumento, no formato da banda. Exemplos completos: `entregas/A Galera/` e
+`entregas/Medley Ivete (Acelera Aê - Festa - Sorte Grande)/`.
 
 1. `trio/distribuir.py tenor.grade.txt trio.grade.txt ajustes.json` escreve as três partes.
    - Notas empilhadas (oitavas, terças, sextas) ficam iguais nas três partes, como em Anos 70, Tchan e Abertura.
@@ -95,5 +96,13 @@ partes e um PDF por instrumento, no formato da banda. Exemplo completo: `entrega
 2. `txt2grade.py trio.grade.txt "Música - Grade.musicxml"`.
 3. `trio/partpdf.py "Música - Grade.musicxml" "Música" pasta/` desenha os PDFs. Margens, distância entre sistemas,
    espaço por duração, hastes, barras e textos usam as medidas das 41 partes prontas; a página vira em pausa.
-   Ainda não faz: ritornelo e casas, articulações, dinâmica, quiálteras, segunda voz e troca de armadura (o programa para e avisa).
-4. `trio/confere.py "Música - Grade.musicxml" pasta/ "Música"` relê os PDFs e compara cada nota com a grade.
+   - Faz ritornelo, casas, segno, coda, D.S., troca de armadura, articulações, dinâmica, crescendo, queda, quiáltera e
+     nome da música na caixa. Ainda não faz: segunda voz, apojatura e mudança de fórmula (o programa para e avisa).
+   - Medley: `--subtitulo "MÚSICA - MÚSICA"` põe a segunda linha do título e `--arquivo "Nome"` muda o nome do arquivo.
+   - Quebra de página: em pausa, fora de ritornelo e fora do trecho entre o segno e o D.S.
+4. `trio/confere.py "Música - Grade.musicxml" pasta/ "Música"` relê os PDFs e compara cada nota com a grade,
+   além de armaduras, pontos, articulações, ritornelos, casas, segno, coda e ligaduras.
+
+Medley Ivete, decisões de leitura (só o impresso; anotações à mão ficaram de fora): c. 82-84 tinham tempo sobrando ou
+faltando e viraram semicolcheia de pausa no fim; c. 59 ganhou o ponto que falta no Sol natural; c. 87-89 estão com o
+número riscado (lido 3); o compasso vazio do "D.S. al Coda" não conta como compasso.

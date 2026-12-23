@@ -17,7 +17,7 @@ def shift(tok,steps,kin,kout):
         if a: a=INV[SYM[a]-ka(kin,s)+ka(kout,t)]
         return f'{t}{a}{p//7}'
     return NOTE.sub(one,tok)
-def toks(m): return re.findall(r'_?"[^"]*"|<[^>]*>\S*|\S+',m)
+def toks(m): return re.findall(r'[_@]?"[^"]*"|<[^>]*>\S*|\S+',m)
 def span(ks):
     r=set()
     for k in ks: a,_,b=k.partition('-'); r|=set(range(int(a),int(b or a)+1))
@@ -31,7 +31,7 @@ def main(src,dst,adj=None):
     for m in ms: num.append(n); n+=next((int(t[2:]) for t in m if re.fullmatch(r'R\*\d+',t)),1)
     out=[head.rstrip(),'']
     for name,clef,key,tr,steps in(('Sax Tenor','G2',kin,'-8,-14',0),('Trompete','G2',kin,'-1,-2',0),('Trombone','F4',kc,None,-8)):
-        a=A.get(name,{}); low=span(a.get('8vb',[])); out.append(f'@part {name} | clef={clef} | key={key}'+(f' | transpose={tr}' if tr else ''))
+        k0,k1=kin,key; a=A.get(name,{}); low=span(a.get('8vb',[])); out.append(f'@part {name} | clef={clef} | key={key}'+(f' | transpose={tr}' if tr else ''))
         for m,i in zip(ms,num):
             t=[x for x in m if not re.fullmatch(r'%\d+',x)]
             for k,sw in a.get('trocas',{}).items():
@@ -39,7 +39,11 @@ def main(src,dst,adj=None):
                     for o,nw in sw:
                         if not any(o in x for x in t): sys.exit(f'{name} c{i}: não achei {o}')
                         t=[x.replace(o,nw) for x in t]
-            t=[x if '"' in x or re.match(r'[rR!T@K]',x) else shift(x,steps-(7 if i in low else 0),kin,key) for x in t]
+            o=[]
+            for x in t:
+                if re.fullmatch(r'K-?\d+',x): k0=int(x[1:]); k1=k0+key-kin; o.append(f'K{k1}'); continue
+                o.append(x if '"' in x or re.match(r'[rR!T@]',x) else shift(x,steps-(7 if i in low else 0),k0,k1))
+            t=o
             out.append(f'%{i} '+' '.join(t)+' |')
         out[-1]=out[-1][:-2]; out.append('')
     open(dst,'w',encoding='utf-8').write('\n'.join(out)); print(dst,'compassos',n-1)
