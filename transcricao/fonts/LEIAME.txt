@@ -1,2 +1,10 @@
-PetalumaScript.otf - Steinberg Media Technologies, SIL Open Font License 1.1
-https://github.com/steinbergmedia/petaluma
+Fontes usadas pelo pdfpart.py (todas SIL Open Font License 1.1, ver MuseJazz-OFL.txt):
+
+MuseJazz.otf          - fonte musical (SMuFL) do MuseScore, estilo "jazz"/escrito à mão
+MuseJazzText.otf      - textos (título, marcas de ensaio, indicações), em versalete negrito
+MuseJazz_metadata.json - metadados SMuFL da MuseJazz
+MuseJazz.zip          - a MuseJazz convertida para o verovio (gerada com:
+                        python3 mkvrvfont.py fonts/MuseJazz.otf fonts/MuseJazz_metadata.json MuseJazz fonts/MuseJazz.zip)
+                        Glifos que a MuseJazz não tem vêm da Petaluma (verovio, também OFL).
+
+Origem: https://github.com/musescore/MuseScore (fonts/musejazz)
