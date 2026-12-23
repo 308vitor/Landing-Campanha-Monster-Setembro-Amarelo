@@ -127,3 +127,7 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - `vs/andamento.json`: BPM das músicas cuja grade não traz andamento, tirado da gravação original (SongBPM, Deezer e medição na prévia pública), com dobro/metade decididos pela escrita e pela duração.
   A banda pode tocar diferente.
   Para testar outro: `--bpm "1=128"` ou, com mudanças, `--bpm "1=128,57=100"` (compasso=BPM).
+
+### Guia de voz (teste)
+
+`vs/falas.py` grava as falas com a voz livre `pt_BR-cadu-medium` do Piper (CC0) e fica com a tomada que um reconhecedor de fala entende melhor. `vs/vs.py --guia pasta_das_falas/` põe a guia no canal do click: nome do trecho, "metais em trinta e dois / dezesseis / oito / quatro" e a contagem antes de cada entrada depois de 8 compassos ou mais de pausa. O canal dos metais não muda. Testado em Pop Rock Abertura.
