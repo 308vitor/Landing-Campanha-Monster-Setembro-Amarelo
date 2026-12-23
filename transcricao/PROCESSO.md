@@ -131,3 +131,7 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 ### Guia de voz (teste)
 
 `vs/falas.py` grava as falas com a voz livre `pt_BR-cadu-medium` do Piper (CC0) e fica com a tomada que um reconhecedor de fala entende melhor. `vs/vs.py --guia pasta_das_falas/` põe a guia no canal do click: nome do trecho, "metais em trinta e dois / dezesseis / oito / quatro" e a contagem antes de cada entrada depois de 8 compassos ou mais de pausa. O canal dos metais não muda. Testado em Pop Rock Abertura.
+
+### Lista de repertório
+
+`vs/lista.py` monta a lista das 43 músicas (BPM, duração, entrada dos metais e músicas de cada medley) com os mesmos tempos do VS; `juntar()` tira os dados da grade convertida e o HTML vira PDF no Chromium. A entrada dos metais foi conferida no áudio de cada VS.
