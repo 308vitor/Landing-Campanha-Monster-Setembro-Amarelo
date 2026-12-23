@@ -206,10 +206,10 @@ def converter(caminho, bpm=None, contagem=False, click=True, metais=True, padrao
         if not info.andamentos or info.andamentos[-1][1] != b0: info.andamentos.append((g.num, b0))
         for s in g.txt:
             if not re.fullmatch(r'[-_ .]*', s): cond.append((tk(ini[k]), 0, meta(6, f'c.{g.num} {s}'.encode('latin-1', 'replace'))))
-    trs = []; info.notas = {}
+    trs = []; info.notas = {}; info.sons = {}               # sons: [início, fim, altura, força, gestos] em ticks, para o naipe de amostras
     if metais:
         for nome, p in sorted(zip(nomes, partes), key=lambda x: list(INST).index(x[0])):
-            ev, tocadas, ferm = tocar(p, seq, ini, tk, INST[nome], nome); trs.append(ev); info.notas[nome] = tocadas
+            ev, tocadas, ferm, sons = tocar(p, seq, ini, tk, INST[nome], nome); trs.append(ev); info.notas[nome] = tocadas; info.sons[nome] = sons
             for a, b in ferm: info.__dict__.setdefault('ferm', set()).add((a, b))
         for a, b in sorted(getattr(info, 'ferm', ())):        # fermata: segura a nota mais ou menos o dobro
             k = max(j for j in range(len(seq)) if ini[j] <= a); bb = vig[seq[k]]
@@ -315,8 +315,9 @@ def tocar(part, seq, ini, tk, inst, nome):
         seg = min((x for x in porp[v.p] if x > v.t), default=None)
         if seg is not None: s1 = max(s0 + 15, min(s1, tk(seg) - 12))   # nota repetida: solta antes de atacar de novo
         for j, g in enumerate(v.gr):                          # apojatura: rápida, antes do tempo
-            a0 = max(0, s0 - 50 * (len(v.gr) - j)); sons.append([a0, a0 + 48, g.p, min(120, vel - 8)])
-        sons.append([s0, s1, v.p, max(20, min(124, vel))])
+            a0 = max(0, s0 - 50 * (len(v.gr) - j)); sons.append([a0, a0 + 48, g.p, min(120, vel - 8), {'orn': True}])
+        gesto = {k: True for k in ('scoop', 'falloff', 'doit') if k in a}; gesto['leg'] = v.leg
+        sons.append([s0, s1, v.p, max(20, min(124, vel)), gesto])
         if extra.get(t) == 'fp' and tk(v.f) - s0 > 240:
             cc(t, 11, 120); cc(t + F(1, 5), 11, 62)
             if not any(x <= v.f and y > t for x, y, _ in ganchos): cc(v.f, 11, 112)
@@ -332,7 +333,7 @@ def tocar(part, seq, ini, tk, inst, nome):
         if 'start' in v.gl:
             pr = [q for q in tocadas if q.t == prox.get(v.t)]
             if pr:
-                alvo = min((q.p - v.p for q in pr), key=abs); m = min(L // 2, 300); z = max(-2, min(2, alvo))
+                alvo = min((q.p - v.p for q in pr), key=abs); gesto['gliss'] = alvo; m = min(L // 2, 300); z = max(-2, min(2, alvo))
                 for j in range(9): bend(e1 - m + m * j / 8, 4096 * z * (j / 8) - (1 if z == 2 and j == 8 else 0))
                 bend(e1 + 2, 0)
     for a, b, tipo in ganchos:                                # crescendo e diminuendo pela expressão (CC11)
@@ -347,7 +348,7 @@ def tocar(part, seq, ini, tk, inst, nome):
         if x[2] in fim: x[1] = min(x[1], max(x[0] + 10, fim[x[2]] - 6))
         fim[x[2]] = x[0]
         ev += [(x[0], 3, bytes([0x90 | ch, x[2], x[3]])), (x[1], 1, bytes([0x80 | ch, x[2], 0]))]
-    return ev, tocadas, ferm
+    return ev, tocadas, ferm, sorted(sons, key=lambda x: (x[0], x[2]))
 
 
 if __name__ == '__main__':

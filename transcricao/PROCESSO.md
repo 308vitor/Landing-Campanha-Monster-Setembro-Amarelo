@@ -115,9 +115,15 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 
 - `vs/grade2midi.py grade.musicxml saida.mid` faz o MIDI na ordem em que se toca (retornelos, casas, D.S. e coda), com uma faixa por
   instrumento em som real, uma faixa de click, os trechos como marcadores e as articulações (staccato, acentos, fp, crescendo, queda).
-- `vs/vs.py grade.musicxml pasta/` faz dois MP3: "VS" (click no lado esquerdo, metais no direito) e "Metais" (estéreo, sem click). Precisa de `fluidsynth`, `ffmpeg` e do banco de sons
-  livre MuseScore General (`musescore-general-soundfont`). Os MP3 não ficam no repositório; os MIDI estão em `vs/midi/`.
+- `vs/vs.py grade.musicxml pasta/` faz o VS em MP3: click no lado esquerdo, metais no direito, na melhor qualidade que cabe em 7,19 MB (limite do envio ao Drive).
+  Precisa de `fluidsynth` e MuseScore General (só o click), `ffmpeg`, `numpy`, `scipy`, `mido` e do banco de sons abaixo. Os MP3 e o banco não ficam no repositório; os MIDI estão em `vs/midi/`.
+- Som dos metais: gravações reais, nota por nota. `vs/banco.py pasta_tinysol pasta_sax_tenor banco.pkl` monta o banco (afina em Lá 440, iguala volume e ataque) e
+  `vs/naipe.py` toca (alterna gravações nas notas repetidas, emenda as ligaduras, vibrato nas longas, scoop, queda, doit e glissando). Caminho do banco: variável `VS_BANCO`.
+  - Trompete, trombone e sax alto: [TinySOL](https://zenodo.org/records/3685367), de Cella, Ghisi, Lostanlen, Lévy, Fineberg e Maresz, CC BY 4.0.
+  - Sax tenor: [Good-sounds](https://zenodo.org/records/4588740), de Romani Picas, Parra Rodriguez, Dabiri e Serra, CC BY 4.0 (só `sax_tenor`, `good-sound`, microfone Neumann).
+  - A licença pede o crédito: ele vai no campo de comentário de cada MP3.
 - Notas em "x" são a contagem da regência: vão para o click. Sem regência, o MP3 ganha um compasso de contagem antes (o MIDI não).
 - `vs/roteiro.json`: o que está no PDF e o .xml perde ("4x", segno, coda, para onde a barra volta).
-- `vs/andamento.json`: BPM das músicas cuja grade não traz andamento, tirado da gravação original. A banda precisa confirmar.
+- `vs/andamento.json`: BPM das músicas cuja grade não traz andamento, tirado da gravação original (SongBPM, Deezer e medição na prévia pública), com dobro/metade decididos pela escrita e pela duração.
+  A banda pode tocar diferente.
   Para testar outro: `--bpm "1=128"` ou, com mudanças, `--bpm "1=128,57=100"` (compasso=BPM).
