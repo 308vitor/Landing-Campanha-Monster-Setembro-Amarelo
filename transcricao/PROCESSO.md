@@ -59,15 +59,24 @@ e `heads.py` (detector de cabeças de nota). `refdump.py` lista as notas de uma 
 
 ## Sax Alto a partir do Sax Tenor
 
-1. `python3 alto.py "entregas/X - Sax.musicxml" "alto/X - Sax Alto.musicxml"`
-   - mesmo som do tenor: escrito uma 4ª justa abaixo, armadura +1 sustenido;
-   - frase que desceria abaixo do Sib3 escrito sobe uma oitava inteira (frase toda, nunca no meio).
-   - para um arquivo Grade com várias partes use `--part N` (0 = primeira parte).
-2. `python3 pdfpart.py "alto/X - Sax Alto.musicxml" "alto/X - Sax Alto.pdf" --title "X" [--sub "LINHA 1|LINHA 2"]`
-   - A4, fonte musical MuseJazz e textos em MuseJazz Text (versalete negrito), pauta de ~9,3 mm
-     (mesmo tamanho dos PDFs da banda; ajuste com `--staff`), "Sax Alto" à esquerda, título no centro,
-     "Banda Living" à direita, rodapé "Banda Living ®", pausas longas agrupadas (blocos de no máximo 16).
-   - viradas de página: o programa escolhe onde virar olhando as pausas em volta de cada quebra.
-     Prefere virar depois de pausa longa (de preferência com pausa no fim da folha), nunca no meio
-     de frase (menos de 1,5 tempo livre é praticamente proibido); se precisar, quebra a linha
-     no compasso certo. No terminal ele mostra cada virada e quantos tempos de pausa ela tem.
+Entrada: o PDF do Sax Tenor exportado do Notion e o .musicxml da mesma música. Saída: PDF e .musicxml de Sax Alto.
+Na pasta `sax_alto/`, coloque `drv/pdf/<musica>.pdf` e `drv/xml/<musica>.musicxml` e rode `./gerar.sh`; o resultado sai em `out/`.
+As 41 músicas prontas estão em `alto/`.
+
+**Formatação:** o PDF do tenor serve de molde. Páginas, linhas, compassos por linha, largura dos compassos, títulos,
+caixas, textos e rodapé ficam no mesmo lugar, então as viradas de página são as mesmas do tenor. Só é redesenhado o que
+muda com a altura das notas: hastes, barras, ligaduras, articulações, linhas suplementares e armadura. A armadura do alto
+costuma ter um sustenido a mais, por isso os compassos ficam cerca de 1% mais estreitos.
+
+**Notas:** mesmo som do tenor: escrito uma 4ª justa abaixo, armadura +1 sustenido (acima de 7 sustenidos vira bemol).
+
+**Oitava:** a frase sobe uma oitava inteira quando ficaria grave demais (abaixo do Sib3 escrito) ou quase toda na
+região mais grave. A troca só acontece em pausa ou depois de nota longa, e motivos iguais ficam sempre na mesma oitava.
+Extensão usada: Sib3 a Fá6 escritos. Em Axé 1 e Praieiro valem as oitavas da parte de alto que já existia na grade;
+em Mundo Vai, Ameaça e Medley É O Tchan, as que já foram aprovadas (`APPROVED` em `alto.py`).
+
+**Conferência:** `qa.py` relê o PDF pronto e compara cada nota com o tenor original e com o .musicxml do alto.
+`lifts.py` lista os compassos que subiram uma oitava e a extensão de cada música.
+
+Arquivos: `score.py` (lê o desenho do PDF), `alto.py` (transposição e MusicXML), `altopdf.py` (PDF),
+`glyphs.py` (símbolos), `mkfonts.py` e `measure_font.py` (fontes, ver `fonts/LEIAME.txt`).
