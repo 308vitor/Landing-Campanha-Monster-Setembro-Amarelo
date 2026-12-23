@@ -110,3 +110,14 @@ número riscado (lido 3); o compasso vazio do "D.S. al Coda" não conta como com
 **Sax Alto dessas músicas:** `trio/para_alto.py tenor.grade.txt ajustes.json "Música - Sax Alto.musicxml"` aplica as regras
 das 41 partes de alto (mesmo som do tenor, oitava acima quando fica grave demais); o PDF sai com o mesmo `partpdf.py`.
 Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes sozinhos soarem em duas vozes.
+
+## MIDI e VS dos metais (`vs/`)
+
+- `vs/grade2midi.py grade.musicxml saida.mid` faz o MIDI na ordem em que se toca (retornelos, casas, D.S. e coda), com uma faixa por
+  instrumento em som real, uma faixa de click, os trechos como marcadores e as articulações (staccato, acentos, fp, crescendo, queda).
+- `vs/vs.py grade.musicxml pasta/` faz dois MP3: "VS (click E, metais D)" e "Metais". Precisa de `fluidsynth`, `ffmpeg` e do banco de sons
+  livre MuseScore General (`musescore-general-soundfont`). Os MP3 não ficam no repositório; os MIDI estão em `vs/midi/`.
+- Notas em "x" são a contagem da regência: vão para o click. Sem regência, o MP3 ganha um compasso de contagem antes (o MIDI não).
+- `vs/roteiro.json`: o que está no PDF e o .xml perde ("4x", segno, coda, para onde a barra volta).
+- `vs/andamento.json`: BPM das músicas cuja grade não traz andamento, tirado da gravação original. A banda precisa confirmar.
+  Para testar outro: `--bpm "1=128"` ou, com mudanças, `--bpm "1=128,57=100"` (compasso=BPM).
