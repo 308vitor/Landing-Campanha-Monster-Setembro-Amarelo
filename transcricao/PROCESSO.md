@@ -56,3 +56,13 @@ e `heads.py` (detector de cabeças de nota). `refdump.py` lista as notas de uma 
 - **Axé 1** (sem grade pronta no Drive): transcrição completa das 3 partes, com 207 compassos → `entregas/Axé 1 - Grade.musicxml`.
 - **Abertura** (medley Uptown Funk / Treasure / Locked out of Heaven, PDF escaneado): Sax completo, com 160 compassos → `entregas/Abertura - Sax.musicxml`.
   Trompete e trombone aguardam os PDFs.
+
+## Sax Alto a partir do Sax Tenor
+
+1. `python3 alto.py "entregas/X - Sax.musicxml" "alto/X - Sax Alto.musicxml"`
+   - mesmo som do tenor: escrito uma 4ª justa abaixo, armadura +1 sustenido;
+   - frase que desceria abaixo do Sib3 escrito sobe uma oitava inteira (frase toda, nunca no meio).
+   - para um arquivo Grade com várias partes use `--part N` (0 = primeira parte).
+2. `python3 pdfpart.py "alto/X - Sax Alto.musicxml" "alto/X - Sax Alto.pdf" --title "X" [--sub "LINHA 1|LINHA 2"]`
+   - A4, fonte jazz (Petaluma), "Sax Alto" à esquerda, título no centro, "Banda Living" à direita,
+     rodapé "Banda Living ®", pausas de vários compassos agrupadas.
