@@ -320,19 +320,21 @@ def tocar(part, seq, ini, tk, inst, nome):
         if extra.get(t) == 'fp' and tk(v.f) - s0 > 240:
             cc(t, 11, 120); cc(t + F(1, 5), 11, 62)
             if not any(x <= v.f and y > t for x, y, _ in ganchos): cc(v.f, 11, 112)
-        L = s1 - s0
+        # todo bend termina e volta ao centro ANTES da próxima nota, senão o instrumento fica desafinado
+        e1 = min(s1, tk(prox[v.t]) - 4) if v.t in prox else s1
+        L = max(e1 - s0, 8)
         if 'scoop' in a:
-            for j in range(7): bend(s0 + j * 14, -8192 + 8192 * j / 6)
+            for j in range(7): bend(s0 + j * min(14, L / 8), -8192 + 8192 * j / 6)
         if 'falloff' in a or 'doit' in a:
             z = -1 if 'falloff' in a else 1; m = min(L // 2, 240)
-            for j in range(9): bend(s1 - m + m * j / 8, z * 8191 * (j / 8) ** 1.4)
-            bend(s1 + 8, 0)
+            for j in range(9): bend(e1 - m + m * j / 8, z * 8191 * (j / 8) ** 1.4)
+            bend(e1 + 2, 0)
         if 'start' in v.gl:
             pr = [q for q in tocadas if q.t == prox.get(v.t)]
             if pr:
                 alvo = min((q.p - v.p for q in pr), key=abs); m = min(L // 2, 300); z = max(-2, min(2, alvo))
-                for j in range(9): bend(s1 - m + m * j / 8, 4096 * z * (j / 8) - (1 if z == 2 and j == 8 else 0))
-                bend(tk(pr[0].t) - 1, 0)
+                for j in range(9): bend(e1 - m + m * j / 8, 4096 * z * (j / 8) - (1 if z == 2 and j == 8 else 0))
+                bend(e1 + 2, 0)
     for a, b, tipo in ganchos:                                # crescendo e diminuendo pela expressão (CC11)
         fp = any(extra.get(x) == 'fp' and x <= a < x + 4 for x in extra)
         x0, x1 = (62, 124) if tipo == 'crescendo' and fp else (84, 122) if tipo == 'crescendo' else (112, 72)
@@ -359,7 +361,8 @@ if __name__ == '__main__':
         if None in b: b[compassos(ler(o.grade).find('part'))[0].num] = b.pop(None)
     import json, os
     R = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'roteiro.json'), encoding='utf-8'))
-    nm = re.sub(r'\s*- Grade\s*$', '', os.path.splitext(os.path.basename(o.grade))[0])
+    import unicodedata
+    nm = unicodedata.normalize('NFC', re.sub(r'\s*- Grade\s*$', '', os.path.splitext(os.path.basename(o.grade))[0]).strip())
     b = b or json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'andamento.json'), encoding='utf-8')).get(nm)
     d, inf = converter(o.grade, b, o.contagem, not o.sem_click, not o.so_click, rot=R.get(nm))
     open(o.saida, 'wb').write(d)

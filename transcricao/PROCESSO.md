@@ -115,7 +115,7 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 
 - `vs/grade2midi.py grade.musicxml saida.mid` faz o MIDI na ordem em que se toca (retornelos, casas, D.S. e coda), com uma faixa por
   instrumento em som real, uma faixa de click, os trechos como marcadores e as articulações (staccato, acentos, fp, crescendo, queda).
-- `vs/vs.py grade.musicxml pasta/` faz dois MP3: "VS (click E, metais D)" e "Metais". Precisa de `fluidsynth`, `ffmpeg` e do banco de sons
+- `vs/vs.py grade.musicxml pasta/` faz dois MP3: "VS" (click no lado esquerdo, metais no direito) e "Metais" (estéreo, sem click). Precisa de `fluidsynth`, `ffmpeg` e do banco de sons
   livre MuseScore General (`musescore-general-soundfont`). Os MP3 não ficam no repositório; os MIDI estão em `vs/midi/`.
 - Notas em "x" são a contagem da regência: vão para o click. Sem regência, o MP3 ganha um compasso de contagem antes (o MIDI não).
 - `vs/roteiro.json`: o que está no PDF e o .xml perde ("4x", segno, coda, para onde a barra volta).
