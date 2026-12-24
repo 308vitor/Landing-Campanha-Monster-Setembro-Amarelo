@@ -97,8 +97,10 @@ partes e um PDF por instrumento, no formato da banda. Exemplos completos: `entre
 3. `trio/partpdf.py "Música - Grade.musicxml" "Música" pasta/` desenha os PDFs. Margens, distância entre sistemas,
    espaço por duração, hastes, barras e textos usam as medidas das 41 partes prontas; a página vira em pausa.
    - Faz ritornelo, casas, segno, coda, D.S., troca de armadura, articulações, dinâmica, crescendo, queda, quiáltera e
-     nome da música na caixa. Ainda não faz: segunda voz, apojatura e mudança de fórmula (o programa para e avisa).
+     nome da música na caixa. Também cifras (uma altura só por sistema), apojatura de uma nota,
+     sextina e andamento. Ainda não faz: segunda voz e mudança de fórmula (o programa para e avisa).
    - Medley: `--subtitulo "MÚSICA - MÚSICA"` põe a segunda linha do título e `--arquivo "Nome"` muda o nome do arquivo.
+   - `--S 21` diminui a pauta e `--abre .45` afasta mais as linhas quando sobra página.
    - Quebra de página: em pausa, fora de ritornelo e fora do trecho entre o segno e o D.S.
 4. `trio/confere.py "Música - Grade.musicxml" pasta/ "Música"` relê os PDFs e compara cada nota com a grade,
    além de armaduras, pontos, articulações, ritornelos, casas, segno, coda e ligaduras.

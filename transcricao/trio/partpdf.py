@@ -1,7 +1,7 @@
 """Grade (MusicXML) -> PDF de cada parte no formato da Banda Living, sem precisar de um PDF modelo.
 Medidas (em alturas de pauta S), espaçamento e regras de gravação tirados das 41 partes prontas.
 Uso: partpdf.py grade.musicxml "Título" pasta_saida [--subtitulo "MÚSICA - MÚSICA"] [--arquivo "Nome do arquivo"]
-     [--partes 0,1,2] [--S 22]"""
+     [--partes 0,1,2] [--S 22] [--abre .12: quanto cada linha pode se afastar para encher a página, em alturas de pauta]"""
 import sys,os,re,math,argparse
 import xml.etree.ElementTree as ET
 AQUI=os.path.dirname(os.path.abspath(__file__)); SA=os.path.join(os.path.dirname(AQUI),'sax_alto')
@@ -13,7 +13,7 @@ os.chdir(_c)
 W,H=595.28,841.89; X0,X1=17.01,578.27
 STEPS='CDEFGAB'; ACCT={'sharp':'#','flat':'b','natural':'n','double-sharp':'x','flat-flat':'B'}
 HW={'œ':.336,'˙':.359,'w':.389}
-WD={.125:.62,.25:.75,.5:1.0,2/3:1.1,.75:1.12,1.0:1.3,1.5:1.45,2.0:1.6,3.0:1.75,4.0:2.1}
+WD={round(1/6,6):.7,round(1/3,6):.86,.125:.62,.25:.75,.5:1.0,2/3:1.1,.75:1.12,1.0:1.3,1.5:1.45,2.0:1.6,3.0:1.75,4.0:2.1}
 U=.75; TEXTO='TTkJazzTextExtended'; TIMES='TimesNewRomanPSMT'
 def tw(t,size,font=TEXTO): f,k=FONT[font]; return pdfmetrics.stringWidth(t,f,size*k)
 def chars(t,x,y,size,font=TEXTO):
@@ -21,12 +21,23 @@ def chars(t,x,y,size,font=TEXTO):
     for c in t: w=pdfmetrics.stringWidth(c,f,size*k); o.append(('text',O(t=c,font=font,size=size,x=x,y=y,x1=x+w,w=w),0,0,-1)); x+=w
     return o
 
+# cifras: serifa em negrito, com bemol e sustenido da DejaVu (só carrega se a folha tiver cifra)
+CIFRA={'Cifra':'/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf','CifraAc':'/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'}
+def cifra(e):
+    if 'Cifra' not in FONT:
+        from reportlab.pdfbase.ttfonts import TTFont
+        for n,p in CIFRA.items(): pdfmetrics.registerFont(TTFont(n,p)); FONT[n]=(n,1)
+    al=lambda v:{-1:'♭',1:'♯'}.get(int(v or 0),''); t=e.findtext('root/root-step')+al(e.findtext('root/root-alter'))+(e.find('kind').get('text') or '')
+    t+=''.join('(%s%s)'%(al(d.findtext('degree-alter')),d.findtext('degree-value')) for d in e.findall('degree'))
+    return t+('/'+e.findtext('bass/bass-step')+al(e.findtext('bass/bass-alter')) if e.find('bass') is not None else '')
+def cifw(t,z): return sum(tw(c,z*(.95 if c in'♭♯' else 1),'CifraAc' if c in'♭♯' else 'Cifra') for c in t)
+
 # ------------------------------------------------------------------ leitura
 ARTS={'staccato':'.','accent':'>','tenuto':'-'}
 def ler(part):
     ms=[]; div=1; clef='G'; key=0; tm=(4,4); key0=None; wedge=None
     for i,m in enumerate(part.findall('measure')):
-        M=O(i=i,num=m.get('number'),ev=[],texts=[],box=None,sinal=None,dyn=[],hair=[],left=None,right=None,vs=None,ve=None,key=None); t=0
+        M=O(i=i,num=m.get('number'),ev=[],texts=[],box=None,sinal=None,dyn=[],hair=[],cif=[],bpm=None,left=None,right=None,vs=None,ve=None,key=None); t=0; apo=[]
         def nao(q): raise SystemExit(f'c{i+1}: {q} ainda não suportado')
         for e in m:
             if e.tag=='attributes':
@@ -49,19 +60,24 @@ def ler(part):
                     elif d.tag=='wedge':
                         if d.get('type')=='stop': wedge.b=(i,t/div); wedge=None
                         else: wedge=O(t=d.get('type'),a=(i,t/div)); M.hair.append(wedge)
+                    elif d.tag=='metronome': M.bpm=(d.findtext('beat-unit'),d.find('beat-unit-dot') is not None,d.findtext('per-minute'))
                     else: nao(d.tag)
             elif e.tag=='barline':
                 lo=e.get('location','right'); M[lo]=e.findtext('bar-style') or M[lo]
                 if e.find('repeat') is not None: M[lo]='repeat'
                 v=e.find('ending')
                 if v is not None: M.vs,M.ve=(v.get('number'),M.ve) if v.get('type')=='start' else (M.vs,v.get('type'))
+            elif e.tag=='harmony': M.cif.append(((t+int(e.findtext('offset') or 0))/div,cifra(e)))
             elif e.tag=='backup': nao('segunda voz')
             elif e.tag=='note':
-                if e.find('grace') is not None: nao('apojatura')
-                d=int(e.findtext('duration')); r=e.find('rest') is not None; h=None; no=e.find('notations')
+                g=e.find('grace') is not None
+                d=0 if g else int(e.findtext('duration')); r=e.find('rest') is not None; h=None; no=e.find('notations')
                 if not r:
                     p=e.find('pitch'); s=p.findtext('step'); k=(int(p.findtext('octave'))*7+STEPS.index(s))-(30 if clef=='G' else 18)
                     h=O(k=k,acc=ACCT.get(e.findtext('accidental')),ts=any(x.get('type')=='start' for x in e.findall('tie')),te=any(x.get('type')=='stop' for x in e.findall('tie')))
+                if g:
+                    if e.find('chord') is not None: nao('apojatura com mais de uma nota')
+                    apo.append(h); continue
                 if e.find('chord') is not None: M.ev[-1].heads.append(h); continue
                 E=O(on=t/div,d=d/div,rest=r,type=e.findtext('type'),dots=len(e.findall('dot')),heads=[h] if h else [],beams={int(b.get('number')):b.text for b in e.findall('beam')},arts=[],
                     full=r and (e.find('rest').get('measure')=='yes' or len(m.findall('note'))==1))
@@ -77,6 +93,7 @@ def ler(part):
                             elif a.tag in('falloff','doit'): E[a.tag]=True
                             else: nao(a.tag)
                     elif c.tag!='tied': nao(c.tag)
+                if apo: E.apo,apo=apo,[]
                 M.ev.append(E); t+=d
         for ev in M.ev: ev.heads.sort(key=lambda h:h.k)
         ms.append(M)
@@ -91,10 +108,14 @@ def blocos(ms):
     return B
 
 # ------------------------------------------------------------------ larguras
+def apow(e):
+    """largura das apojaturas antes da nota"""
+    return sum(.36+(.22 if h.acc else 0) for h in e.apo)+.12
 def folga(e,n):
     """espaço extra antes da próxima nota: acidente dela, bandeirola para cima, queda"""
     a=.22 if n and any(h.acc for h in n.heads) else 0
     if e.heads and n and e.type in('16th','eighth') and not e.beams and e.heads[0].k+e.heads[-1].k<8: a+=.12 if n.rest else .16
+    if n and n.apo: a+=apow(n)
     if e.falloff and e.dots: a+=.2
     if e.doit: a+=.3
     return a
@@ -102,10 +123,11 @@ def larg(b,S):
     """(fixo, elástico) em S"""
     fim=.4 if b.right=='repeat' else 0
     if b.kind=='N':
-        fx=.6+(.28 if any(h.acc for h in b.ev[0].heads) else 0)+fim; el=0
+        fx=.6+(.28 if any(h.acc for h in b.ev[0].heads) else 0)+(apow(b.ev[0]) if b.ev[0].apo else 0)+fim; el=0
         for j,e in enumerate(b.ev):
             el+=(WD.get(round(e.d,6)) or WD.get(e.d) or 1)*U; fx+=folga(e,b.ev[j+1] if j+1<len(b.ev) else None)
         mt=sum(tw(x,.5*S)/S+.3 for _,x,below in b.texts if not below); el=max(el,mt-fx)
+        if b.cif: el=max(el,sum(cifw(x,.55*S)/S+.3 for _,x in b.cif)-fx)
         return fx,el+.12
     el=4.3 if b.kind=='H' else 2.2
     for t,x,below in b.texts:
@@ -255,7 +277,7 @@ def sistema(s,B,key,clef,tm,first,last,prox=None):
         elif b.kind=='R': g=G.box('\uf0b7'); s.g('\uf0b7',(b.xl+xr)/2-(g[0]+g[2])/2*S,s.bot-.5*S,S)
         else: notas(s,b,f)
 def notas(s,b,f):
-    S=s.S; Y=s.Y; ev=b.ev; x=b.xl+.6*S+(.28*S if any(h.acc for h in ev[0].heads) else 0)
+    S=s.S; Y=s.Y; ev=b.ev; x=b.xl+.6*S+(.28*S if any(h.acc for h in ev[0].heads) else 0)+(apow(ev[0])*S if ev[0].apo else 0)
     for j,e in enumerate(ev):
         e.x=x; w=WD.get(round(e.d,6)) or WD.get(e.d) or 1
         x+=w*U*f*S+(folga(e,ev[j+1])*S if j+1<len(ev) else 0)
@@ -276,7 +298,7 @@ def notas(s,b,f):
             e.sx=e.x+(hw-sw/2 if up else sw/2); e.far=(max if up else min)(h.k for h in e.heads); e.near=(min if up else max)(h.k for h in e.heads)
         if c[0].type=='whole': pass
         elif len(c)==1:
-            e=c[0]; fl=FLAG.get(e.d,0) if e.type in('eighth','16th') else 0
+            e=c[0]; fl=(FLAG.get(e.d) or {'eighth':1,'16th':2}[e.type]) if e.type in('eighth','16th') else 0
             L=7 if fl else (7 if (e.far in(7,9,11) if not up else e.far in(-1,1)) else 6.75); e.tip=e.far+sg*L
             if up and e.far<=-4: e.tip=4+(.5 if fl else 0)
             if not up and e.far>=12: e.tip=4-(.5 if fl else 0)
@@ -305,6 +327,7 @@ def notas(s,b,f):
                     elif z=='backward hook': beam(c[k].sx-.25*S,c[k].sx+hw,n-1)
                     k+=1
         for e in c:
+            if e.apo: apojatura(s,e)
             if e.type!='whole': s.l(e.sx,Y(e.near+sg*.45),e.sx,Y(e.tip),.05*S)
             led=set()
             for h in e.heads:
@@ -330,10 +353,22 @@ def notas(s,b,f):
         if e.tup_stop:
             n=[z for z in q if not z.rest]; up=n[0].up; hs=[z.tip for z in n]; z=.45*S; xa,xb=q[0].x,q[-1].x+.34*S; xc=(xa+xb)/2-tw(str(e.tup),z)/2
             y=Y(max(hs))-.2*S if up else Y(min(hs))+.51*S; s.out+=chars(str(e.tup),xc,y,z); s.ink.append((xc,xc+tw(str(e.tup),z),y-.75*z,y,'3'))
-            if not n[0].beams:
+            if not n[0].beams or len(n)<len(q):
                 yl,yh=(y-.14*S,y-.33*S) if not up else (y-.33*S,y-.14*S)
                 for a,b_ in((xa,xc-.06*S),(xb,xc+tw(str(e.tup),z)+.08*S)): s.path([('m',(a,yh)),('l',(a,yl)),('l',(b_,yl))],.047*S,'[')
             q=[]
+def apojatura(s,e):
+    """notas pequenas com haste para cima, corte e ligadura até a nota principal"""
+    S=s.S; Y=s.Y; z=.62*S; x=e.x-(ACCX['#']+.02 if any(h.acc for h in e.heads) else 0)*S-apow(e)*S
+    for h in e.apo:
+        if h.acc: x+=.22*S; s.g(h.acc,x-.2*S,Y(h.k),.6*S)
+        s.g('œ',x,Y(h.k),z); sx=x+HW['œ']*z-.02*S; tip=max(h.k+4.6,3.4)
+        s.l(sx,Y(h.k+.3),sx,Y(tip),.035*S); s.g('j',sx-.012*S,Y(tip)+.25*z,z); s.l(x+.03*S,Y(tip-2.9),x+.42*S,Y(tip-.9),.03*S)
+        for j in list(range(-2,h.k-1,-2))+list(range(10,h.k+1,2)): s.l(x-.07*S,Y(j),x+(HW['œ']*.62+.07)*S,Y(j),.0156*S)
+        x0=x; k0=h.k; x+=.36*S
+    k=e.heads[0].k; a=(x0+.1*S,Y(k0-1.3)); d=(e.x+.1*S,Y(k-1.5)); y=max(a[1],d[1])+.12*S; q=.03*S
+    if e.up: d=(e.x+.05*S,Y(k-1.3))
+    s.out.append(('path',[('m',a),('c',(a[0]+.08*S,y),(d[0]-.08*S,y),d),('c',(d[0]-.08*S,y+q),(a[0]+.08*S,y+q),a),('h',)],True,True,.2,0,0,s.i))
 def ligaduras(s,B,prox):
     """ligaduras de prolongamento e de expressão; prox = primeiro evento do sistema seguinte"""
     S=s.S; E=[e for b in B if b.kind=='N' for e in b.ev]
@@ -419,6 +454,25 @@ def sinais(s,B,ultimo):
                 if not bate(s,x-.8,x+w+.8,y-.72*z-(.1 if not below else .12)*S,y+(.08*z+.1*S if not below else .1*z)): break
                 y+=(.5 if below else -.5)
             s.ink.append((x,x+w,y-.72*z,y+.08*z,'txt')); s.out+=chars(t,x,y,z); W_.append((t,round(((s.top-y) if not below else (y-s.bot))/S,2)))
+    # cifras, todas na mesma altura dentro do sistema
+    z=.55*S; C=[]; y=s.top-.42*S
+    for b in B:
+        for on,t in b.cif:
+            p=[(e.on,e.x) for e in b.ev]+[(b.ev[-1].on+b.ev[-1].d,b.xr)]; x=next((v for o,v in p if abs(o-on)<1e-6),None)
+            if x is None: a,c=max(q for q in p if q[0]<on),min(q for q in p if q[0]>on); x=a[1]+(c[1]-a[1])*(on-a[0])/(c[0]-a[0])
+            C.append([x,cifw(t,z),t])
+    for a,c in zip(C,C[1:]): c[0]=max(c[0],a[0]+a[1]+.22*S)
+    while any(bate(s,x-.05*S,x+w+.05*S,y-.75*z-.06*S,y+.22*z+.08*S) for x,w,_ in C): y-=.5
+    for x,w,t in C:
+        s.ink.append((x,x+w,y-.75*z,y+.2*z,'cifra'))
+        for c in t: f,q=('CifraAc',.95*z) if c in'♭♯' else ('Cifra',z); s.out+=chars(c,x,y,q,f); x+=tw(c,q,f)
+    if C: W_.append(('cifras',round((s.top-y)/S,2)))
+    # andamento
+    for b in B:
+        if b.bpm:
+            z=.62*S; x=X0+.2*S; y=s.top-.8*S; k=FONT[TEXTO]; t=f'= {b.bpm[2]}'; w=.5*S+tw(t,.5*S,TIMES)
+            while bate(s,x,x+w,y-.95*S,y+.1*S): y-=.5
+            assert b.bpm[0]=='quarter' and not b.bpm[1],'andamento só em semínima'; s.g('œ',x,y-.08*S,z); sx=x+HW['œ']*z-.02*S; s.l(sx,y-.1*S,sx,y-.62*S,.035*S); s.out+=chars(t,x+.4*S,y,.5*S,TIMES)
     # nome da música na caixa
     for b in B:
         if b.box:
@@ -428,7 +482,7 @@ def sinais(s,B,ultimo):
             s.path([('m',(x,y1-h)),('l',(x+w,y1-h)),('l',(x+w,y1)),('l',(x,y1)),('h',)],1.0,'caixa'); s.out+=chars(b.box,x+1.5*S/22,y1-2.5*S/22,z2); W_.append((f'[{b.box}]',round((s.top-y1)/S,2)))
     return W_
 
-def fazer(part,titulo,inst,saida,S=22,sub=None):
+def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12):
     ms,clef,key,tm=ler(part); B=blocos(ms); (c,seqs),ks=linhas(B,key,S,(8,9),10)
     n=len(B); log=[]; ops=[]; pags=[]; GAP=3.58*S; ini=0; casa=False
     for pi,q in enumerate(seqs):
@@ -455,7 +509,7 @@ def fazer(part,titulo,inst,saida,S=22,sub=None):
         sobra=806-S-1.0*S-(y0+sum(gaps))
         if sobra<0:                               # aperta só o que tem folga
             fl=[g-max(3.2*S,0) for g in gaps]; gaps=[g+sobra*max(0,f)/sum(max(0,z) for z in fl) for g,f in zip(gaps,fl)]; log.append(('APERTOU',pi+1,round(sobra,1)))
-        elif pi<len(seqs)-1 and gaps and sobra>.05*S*len(gaps): gaps=[g+min(.12*S,sobra/len(gaps)) for g in gaps]
+        elif pi<len(seqs)-1 and gaps and sobra>.05*S*len(gaps): gaps=[g+min(abre*S,sobra/len(gaps)) for g in gaps]
         tops=[y0]
         for g in gaps: tops.append(tops[-1]+g)
         out,sy,tx,casa=desenha(tops,casa)
@@ -474,9 +528,9 @@ def fazer(part,titulo,inst,saida,S=22,sub=None):
         pags.append(O(W=W,H=H,S=S)); ops.append(out)
     write(pags,ops,saida,f'{titulo} - {inst}',inst); return log
 if __name__=='__main__':
-    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--arquivo'); ap.add_argument('--partes',default=''); ap.add_argument('--S',type=float,default=22)
+    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--arquivo'); ap.add_argument('--partes',default=''); ap.add_argument('--S',type=float,default=22); ap.add_argument('--abre',type=float,default=.12)
     a=ap.parse_args(); r=ET.parse(a.src).getroot(); nm={p.get('id'):p.findtext('part-name') for p in r.iter('score-part')}; os.makedirs(a.dst,exist_ok=True)
     for i,p in enumerate(r.findall('part')):
         if a.partes and str(i) not in a.partes.split(','): continue
         inst=nm[p.get('id')]; f=f'{a.dst}/{a.arquivo or a.titulo} - {inst}.pdf'; print(f)
-        for l in fazer(p,a.titulo,inst,f,a.S,a.subtitulo): print('   ',*l)
+        for l in fazer(p,a.titulo,inst,f,a.S,a.subtitulo,a.abre): print('   ',*l)

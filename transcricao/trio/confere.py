@@ -8,7 +8,7 @@ MK={0xE4A2:'stac',0xE4A3:'stac',0xE4A0:'acc',0xE4A1:'acc',0xE4A4:'ten',0xE4A5:'t
 KS={'sharp':[8,5,9,6,3,7,4],'flat':[4,7,3,6,2,5,1]}; bad=0
 for part in r.findall('part'):
     inst=nm[part.get('id')]; clef=part.findtext('measure/attributes/clef/sign'); base=30 if clef=='G' else 18; key0=int(part.findtext('measure/attributes/key/fifths'))
-    X=[]; Z=[]; kc={}; lig=0
+    X=[]; Z=[]; AP=[]; AL=[]; kc={}; lig=0
     for mi,m in enumerate(part.findall('measure')):
         cur=[]; z=collections.Counter(); Z.append(z)
         if mi and m.find('attributes/key') is not None: kc[mi]=int(m.findtext('attributes/key/fifths'))
@@ -16,7 +16,9 @@ for part in r.findall('part'):
         z['pontos']=sum(len(e.findall('dot')) for e in m.findall('note')); z['rit']=sum(1 for _ in m.iter('repeat')); z['casa']=sum(1 for e in m.iter('ending') if e.get('type')=='start')
         z['quialt']=sum(1 for e in m.iter('tuplet') if e.get('type')=='start'); z['caixa']=sum(1 for _ in m.iter('rehearsal'))
         lig+=sum(1 for e in m.iter('tie') if e.get('type')=='start')+sum(1 for e in m.iter('slur') if e.get('type')=='start')
+        AP.append([])
         for e in m.findall('note'):
+            if e.find('grace') is not None: p=e.find('pitch'); AP[-1].append((int(p.findtext('octave'))*7+ST.index(p.findtext('step'))-base,e.findtext('accidental'))); lig+=1; continue
             if e.find('rest') is not None: cur.append(('r','R' if len(m.findall('note'))==1 else e.findtext('type'))); continue
             p=e.find('pitch'); h=(int(p.findtext('octave'))*7+ST.index(p.findtext('step'))-base,e.findtext('accidental'),e.findtext('type'))
             if e.find('chord') is not None: cur[-1][1].append(h)
@@ -35,7 +37,7 @@ for part in r.findall('part'):
                 ed=[]
                 for b in bars:
                     if not ed or b-ed[-1]>.5*S: ed.append(b)
-                nx=[z for z in C if top-1.29*S<z[2]<bot+1.29*S]; x0=c[1]
+                nx=[z for z in C if top-1.29*S<z[2]<bot+1.29*S]; x0=c[1]; mini=[z for z in nx if z[0] in HD|set(AC) and z[3]['size']<.7*S]; nx=[z for z in nx if z not in mini]   # apojaturas (e a semínima do andamento)
                 thick=[l for l in L if l['linewidth']>3 and abs((l['top']+l['bottom'])/2-(top+bot)/2)<1 and l['x1']-l['x0']>S]
                 first=len(P)==0; prev=x0; key=max([(i,k) for i,k in kc.items() if i<=len(P)],default=(0,key0))[1]
                 hdr=[z for z in nx if z[0] in AC and z[1]<x0+1.1*S+(.31 if key<0 or abs(key)<4 else .29)*S*abs(key)]
@@ -70,6 +72,8 @@ for part in r.findall('part'):
                         k=kc.get(len(P)); w=[round((bot-z[2])/hs) for z in sorted(acc,key=lambda z:z[1])]
                         if k is None or w!=[q-(0 if clef=='G' else 2) for q in KS['sharp' if k>0 else 'flat'][:abs(k)]]: print('acidente solto',inst,len(P)+1,w); bad+=1
                     if len(ev)==1 and ev[0][1]=='r' and ev[0][2]=='whole': ev=[(0,'r','R')]
+                    mp=sorted([z for z in mini if inn(z[1]) and (P or z[1]>ev[0][0])],key=lambda z:z[1])
+                    AL.append((len(P),[(round((bot-z[2])/hs),next((AC[q[0]] for q in mp if q[0] in AC and abs(q[2]-z[2])<.6 and 0<z[1]-q[1]<.4*S),None)) for z in mp if z[0] in HD]))
                     P.append([(k,sorted(v) if k=='n' else v) for _,k,v in ev]); Q.append((len(P)-1,1,marcas(prev,b))); prev=b
                 f=sorted([z for z in nx if z[0] in AC and z[1]>prev],key=lambda z:z[1])
                 k=kc.get(len(P)); w=[round((bot-z[2])/hs) for z in f]
@@ -87,6 +91,8 @@ for part in r.findall('part'):
         if +w!=+z: print('sinais',inst,i+1,'PDF',dict(+z),'XML',dict(+w)); bad+=1
     if arcos!=lig+cortes: print('ligaduras',inst,arcos,lig,cortes); bad+=1
     else: print(f'{inst}: {lig} ligaduras e todos os sinais conferidos')
+    ea=[i+1 for i,a in AL if a!=AP[i]]; bad+=len(ea)
+    if any(AP): print(f'{inst}: {sum(map(len,AP))} apojaturas; diferentes: {ea}')
     Y=[[(k,[h[:2] for h in v]) if k=='n' else (k,v) for k,v in m] for m in X]
     e=[i+1 for i,(a,b) in enumerate(zip(P,Y)) if a!=b and [(k,sorted(v,key=lambda h:h[0])) if k=='n' else (k,v) for k,v in a]!=b]
     print(f'{inst}: PDF {len(P)} compassos, XML {len(Y)}; notas {sum(len(v) for m in Y for k,v in m if k=="n")}; diferentes: {e}; números de compasso ok: {all(a==b for a,b in nums)} ({len(nums)})'); bad+=len(e)+(len(P)!=len(Y))+sum(a!=b for a,b in nums)
