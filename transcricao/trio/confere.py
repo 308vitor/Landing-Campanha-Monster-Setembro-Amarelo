@@ -44,7 +44,7 @@ for part in r.findall('part'):
                 got=[round((bot-z[2])/hs) for z in sorted(hdr,key=lambda z:z[1])]; ref=[k-(0 if clef=='G' else 2) for k in KS['sharp' if key>0 else 'flat'][:abs(key)]]
                 if got!=ref: print('ARMADURA',inst,got,ref); bad+=1
                 num=''.join(q['text'] for q in sorted([q for q in pg.chars if q['x0']<x0+S and top-1.4*S<H-q['matrix'][5]<top-.5*S and q['text'].isdigit()],key=lambda q:q['x0']))
-                if len(P): nums.append((int(num or 0),len(P)+1))
+                if len(P): nums.append((int(num or 0),len(P)+1-(part.find('measure').get('implicit')=='yes')))
                 txt=[q for q in pg.chars if ord(q['text'][0])<0xE000]; ini=len(P); sobra=[]
                 if ini and any(h[0]=='n' for h in X[ini][:1]) and any(e.get('type')=='stop' for e in part.findall('measure')[ini].find('note').iter('tie')): cortes+=sum(1 for e in part.findall('measure')[ini].findall('note')[:len(X[ini][0][1])] for t in e.findall('tie') if t.get('type')=='stop')
                 cy=[q[2]+(-S/4 if clef=='G' else S/4) for q in clefs]; perto=lambda y:min(range(len(cy)),key=lambda i:abs(cy[i]-y))==ci   # sinal pertence à pauta mais próxima

@@ -1,7 +1,9 @@
 """Grade (MusicXML) -> PDF de cada parte no formato da Banda Living, sem precisar de um PDF modelo.
 Medidas (em alturas de pauta S), espaçamento e regras de gravação tirados das 41 partes prontas.
 Uso: partpdf.py grade.musicxml "Título" pasta_saida [--subtitulo "MÚSICA - MÚSICA"] [--arquivo "Nome do arquivo"]
-     [--partes 0,1,2] [--S 22] [--abre .12: quanto cada linha pode se afastar para encher a página, em alturas de pauta]"""
+     [--partes 0,1,2] [--S 22] [--abre .12: quanto cada linha pode se afastar para encher a página, em alturas de pauta]
+     [--banda "Banda Living": nome no alto, à direita; --banda "" tira]
+Compasso inicial implicit="yes" é anacruse: fica sem número e o 1 é o primeiro compasso inteiro."""
 import sys,os,re,math,argparse
 import xml.etree.ElementTree as ET
 AQUI=os.path.dirname(os.path.abspath(__file__)); SA=os.path.join(os.path.dirname(AQUI),'sax_alto')
@@ -482,14 +484,15 @@ def sinais(s,B,ultimo):
             s.path([('m',(x,y1-h)),('l',(x+w,y1-h)),('l',(x+w,y1)),('l',(x,y1)),('h',)],1.0,'caixa'); s.out+=chars(b.box,x+1.5*S/22,y1-2.5*S/22,z2); W_.append((f'[{b.box}]',round((s.top-y1)/S,2)))
     return W_
 
-def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12):
+def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12,banda='Banda Living'):
+    ana=part.find('measure').get('implicit')=='yes'
     ms,clef,key,tm=ler(part); B=blocos(ms); (c,seqs),ks=linhas(B,key,S,(8,9),10)
     n=len(B); log=[]; ops=[]; pags=[]; GAP=3.58*S; ini=0; casa=False
     for pi,q in enumerate(seqs):
         def desenha(tops,casa):
             out=[]; sy=[]; tx=[]
             for si,(a,b) in enumerate(q):
-                s=Sis(S,tops[si],out,si); s.num=B[a].i+1 if a else None; s.casa=casa; bb=B[a:b]; prox=B[b] if b<n else None
+                s=Sis(S,tops[si],out,si); s.num=B[a].i+1-ana if a else None; s.casa=casa; bb=B[a:b]; prox=B[b] if b<n else None
                 key_=ks[a]
                 sistema(s,bb,key_,clef,tm,a==0,b==n,prox); nx=next((e for e in prox.ev),None) if prox is not None and prox.kind=='N' else None; ligaduras(s,bb,nx)
                 if a: t=str(s.num); s.out+=chars(t,X0+.14*S,s.top-.8*S,.55*S); s.ink.append((X0+.14*S,X0+.14*S+tw(t,.55*S),s.top-1.25*S,s.top-.8*S,'num'))
@@ -513,7 +516,7 @@ def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12):
         tops=[y0]
         for g in gaps: tops.append(tops[-1]+g)
         out,sy,tx,casa=desenha(tops,casa)
-        for si,(a,b) in enumerate(q): log.append((pi+1,si+1,f'c{B[a].i+1}-{B[b-1].i+B[b-1].n}',round(B[a].f,2),tx[si]))
+        for si,(a,b) in enumerate(q): log.append((pi+1,si+1,f'c{B[a].i+1-ana}-{B[b-1].i+B[b-1].n-ana}',round(B[a].f,2),tx[si]))
         for u,v in zip(sy,sy[1:]):
             for a in u.ink:
                 for b_ in v.ink:
@@ -522,15 +525,15 @@ def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12):
             z=44.0
             while tw(titulo,z)>330: z-=.5
             out+=chars(titulo,W/2-tw(titulo,z)/2+1,73,z)+chars(inst,X0,56.1,16.0,TIMES)
-            t='Banda Living'; out+=chars(t,X1-tw(t,16.0,TIMES),60,16.0,TIMES)
+            if banda: out+=chars(banda,X1-tw(banda,16.0,TIMES),60,16.0,TIMES)
             if sub: out+=chars(sub,W/2-tw(sub,14,TIMES)/2,97.5,14,TIMES)
         else: t=str(pi+1); out+=chars(t,W/2-tw(t,12.1)/2,827,12.1)
         pags.append(O(W=W,H=H,S=S)); ops.append(out)
-    write(pags,ops,saida,f'{titulo} - {inst}',inst); return log
+    write(pags,ops,saida,f'{titulo} - {inst}',inst,banda); return log
 if __name__=='__main__':
-    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--arquivo'); ap.add_argument('--partes',default=''); ap.add_argument('--S',type=float,default=22); ap.add_argument('--abre',type=float,default=.12)
+    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--arquivo'); ap.add_argument('--partes',default=''); ap.add_argument('--S',type=float,default=22); ap.add_argument('--abre',type=float,default=.12); ap.add_argument('--banda',default='Banda Living')
     a=ap.parse_args(); r=ET.parse(a.src).getroot(); nm={p.get('id'):p.findtext('part-name') for p in r.iter('score-part')}; os.makedirs(a.dst,exist_ok=True)
     for i,p in enumerate(r.findall('part')):
         if a.partes and str(i) not in a.partes.split(','): continue
         inst=nm[p.get('id')]; f=f'{a.dst}/{a.arquivo or a.titulo} - {inst}.pdf'; print(f)
-        for l in fazer(p,a.titulo,inst,f,a.S,a.subtitulo,a.abre): print('   ',*l)
+        for l in fazer(p,a.titulo,inst,f,a.S,a.subtitulo,a.abre,a.banda): print('   ',*l)

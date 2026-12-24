@@ -113,6 +113,15 @@ número riscado (lido 3); o compasso vazio do "D.S. al Coda" não conta como com
 das 41 partes de alto (mesmo som do tenor, oitava acima quando fica grave demais); o PDF sai com o mesmo `partpdf.py`.
 Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes sozinhos soarem em duas vozes.
 
+### Solo de sopro tirado de gravação
+- Nas folhas de solo não vai mais "Banda Living": `partpdf.py ... --banda ""`.
+- Anacruse: `<measure number="0" implicit="yes">`; o PDF e o `confere.py` contam o 1 a partir do primeiro compasso inteiro.
+- Separar o sopro com dois separadores diferentes, ler as notas nas duas saídas e conferir cada altura com uma medição direta de frequência (pYIN). Só entra nota confirmada.
+- Notas a olhar uma a uma no espectro: superagudos (os detectores perdem acima do Fá♯ agudo), notas fantasma e curvas de afinação (parecem três notas e são uma).
+- O que aparece só num dos separadores pode ser vazamento do piano: comparar com a faixa do piano antes de escrever.
+- O solista toca atrás do tempo: o atraso é estimado frase a frase, senão colcheia vira semicolcheia pontuada.
+- Prova final: reler o XML pronto, voltar para o som real e achar cada nota na gravação, na ordem.
+
 ## MIDI e VS dos metais (`vs/`)
 
 - `vs/grade2midi.py grade.musicxml saida.mid` faz o MIDI na ordem em que se toca (retornelos, casas, D.S. e coda), com uma faixa por
