@@ -158,11 +158,12 @@ def cabeca(key,first,rs=False,tq=None):
     if rs and not first: return x,x+.65+.231+.23
     if first or tq: x+=(.55 if key>0 else .5 if key else -.06); return x,x+.4
     return x,x+(.2 if key else -.05)
+def kwb(b): return b.kw if b.kw is not None else kwid(b.key)      # grade: a armadura nova ocupa a mesma largura em todas as pautas
 DBL=.1625; LL='light-light'; TQ=.6                 # espaço da nova fórmula de compasso
 def emenda(p,b):
     """espaço entre a barra de p e o começo da música em b, no meio do sistema"""
     g=.231+.23 if b.left=='repeat' else .1 if p.right=='repeat' else DBL if p.right==LL else 0
-    if b.key is not None: g+=.25+kwid(b.key)+.2
+    if b.key is not None: g+=.25+kwb(b)+.2
     return g+(TQ if b.tm else 0)
 def linhas(B,key0,S,L1s,nmax):
     """quebra de sistemas e de páginas: larguras perto das suas, virada de página em pausa"""
@@ -267,7 +268,7 @@ def sistema(s,B,key,clef,tm,first,last,prox=None,cab=None):
     F=[larg(b,S) for b in B]; E=[0]+[emenda(p,b) for p,b in zip(B,B[1:])]
     nk=prox.key if prox is not None else None; ult=B[-1].right
     fim=.43 if last else .031+(DBL if ult==LL else 0)+(.1 if ult=='repeat' else 0)
-    if nk is not None: fim+=.25+kwid(nk)+.55
+    if nk is not None: fim+=.25+kwb(prox)+.55
     nt=prox.tm if prox is not None else None
     if nt: fim+=TQ
     f=(tot-hend-fim-sum(E)-sum(a for a,_ in F))/sum(b for _,b in F)
@@ -282,7 +283,7 @@ def sistema(s,B,key,clef,tm,first,last,prox=None,cab=None):
                 bar(xb)
                 if p.right==LL: bar(xb+DBL*S)
             x=xb+E[j]*S; b.xb=xb
-            if b.key is not None: armadura(s,b.key,x-(kwid(b.key)+.2+(TQ if b.tm else 0))*S,clef)
+            if b.key is not None: armadura(s,b.key,x-(kwb(b)+.2+(TQ if b.tm else 0))*S,clef)
             if b.tm: formula(b.tm,x-.4*S)
         else: b.xb=X0+(hx+.25)*S if not first else x-.1*S
         b.xl=x; b.xr=x+(fx+el*f)*S; b.f=f
@@ -294,7 +295,7 @@ def sistema(s,B,key,clef,tm,first,last,prox=None,cab=None):
                 bar(b.xr)
                 if b.right==LL: bar(b.xr+DBL*S)
             if nk is not None: armadura(s,nk,b.xr+((DBL if ult==LL else 0)+.25)*S,clef)
-            if nt: formula(nt,b.xr+((DBL if ult==LL else 0)+(.25+kwid(nk)+.55 if nk is not None else 0)+.2)*S)
+            if nt: formula(nt,b.xr+((DBL if ult==LL else 0)+(.25+kwb(prox)+.55 if nk is not None else 0)+.2)*S)
         if b.kind=='H':
             a,c=b.xl+.53*S,xr-.48*S; y=s.bot-.5*S; s.l(a,y,c,y,.175*S)
             for q_ in(a,c): s.l(q_,y-.175*S,q_,y+.175*S,.075*S)
@@ -546,18 +547,28 @@ def sinais(s,B,ultimo):
     for b in B:
         if b.bpm:
             z=.62*S; x=X0+.2*S; y=s.top-.8*S; k=FONT[TEXTO]; t=f'= {b.bpm[2]}'; w=.5*S+tw(t,.5*S,TIMES)
+            if s.num and b is B[0]: x=max(k[1] for k in s.ink if k[4]=='num')+.3*S      # ao lado do número do compasso
             while bate(s,x,x+w,y-.95*S,y+.1*S): y-=.5
-            assert b.bpm[0]=='quarter' and not b.bpm[1],'andamento só em semínima'; s.g('œ',x,y-.08*S,z); sx=x+HW['œ']*z-.02*S; s.l(sx,y-.1*S,sx,y-.62*S,.035*S); s.out+=chars(t,x+.4*S,y,.5*S,TIMES)
+            assert b.bpm[0]=='quarter' and not b.bpm[1],'andamento só em semínima'; s.g('œ',x,y-.08*S,z); sx=x+HW['œ']*z-.02*S; s.l(sx,y-.1*S,sx,y-.62*S,.035*S); s.out+=chars(t,x+.4*S,y,.5*S,TIMES); s.ink.append((x,x+w,y-.7*S,y+.02*S,'bpm'))
     # nome da música na caixa
     for b in B:
         if b.box:
             z2=14*S/22; w=tw(b.box,z2)+2.4*S/22; x=b.xl+.15*S if b is not B[0] or not s.num else b.xl-1.5*S; y1=s.top-.71*S; h=16*S/22
-            if s.num and b is B[0]: x=max(x,X0+.14*S+tw(str(s.num),.55*S)+.35*S)
+            if s.num and b is B[0]: x=max([x,X0+.14*S+tw(str(s.num),.55*S)+.35*S]+[k[1]+.35*S for k in s.ink if k[4]=='bpm'])
             while bate(s,x-.1*S,x+w+.1*S,y1-h,y1+.12*S): y1-=.5
             s.path([('m',(x,y1-h)),('l',(x+w,y1-h)),('l',(x+w,y1)),('l',(x,y1)),('h',)],1.0,'caixa'); s.out+=chars(b.box,x+1.5*S/22,y1-2.5*S/22,z2); W_.append((f'[{b.box}]',round((s.top-y1)/S,2)))
     return W_
 
-def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12,banda='Banda Living',L1=(8,9),nmax=10):
+def cabecalho(titulo,titulo2,sub):
+    """título no meio; com duas músicas, um nome embaixo do outro, do mesmo tamanho"""
+    if titulo2:
+        z=35.0
+        while max(tw(t,z) for t in(titulo,titulo2))>330: z-=.5
+        return [c for t,y in((titulo,62),(titulo2,62+.98*z)) for c in chars(t,W/2-tw(t,z)/2+1,y,z)]
+    z=44.0
+    while tw(titulo,z)>330: z-=.5
+    return chars(titulo,W/2-tw(titulo,z)/2+1,73,z)+(chars(sub,W/2-tw(sub,14,TIMES)/2,97.5,14,TIMES) if sub else [])
+def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12,banda='Banda Living',L1=(8,9),nmax=10,titulo2=None):
     ana=part.find('measure').get('implicit')=='yes'
     ms,clef,key,tm=ler(part); B=blocos(ms); (c,seqs),ks=linhas(B,key,S,L1,nmax)
     n=len(B); log=[]; ops=[]; pags=[]; GAP=3.58*S; ini=0; casa=False; hp=[]
@@ -580,8 +591,8 @@ def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12,banda='Banda Living',L1=
                     if min(a[1],b_[1])-max(a[0],b_[0])>-.1*S: need=max(need,(a[3]-u.top)-(b_[2]-v.top)+.2*S)
             gaps.append(max(GAP,need))
         alto=max([0]+[sy[0].top-k[2] for k in sy[0].ink])
-        y0=(118+max(alto,.9*S) if sub else 112+max(alto,1.35*S)) if pi==0 else 46+max(alto,.9*S)
-        if pi==0 and not sub and len(q)<=8: y0=max(y0,158)
+        y0=(118+max(alto,.9*S) if sub or titulo2 else 112+max(alto,1.35*S)) if pi==0 else 46+max(alto,.9*S)
+        if pi==0 and not sub and not titulo2 and len(q)<=8: y0=max(y0,158)
         sobra=806-S-1.0*S-(y0+sum(gaps))
         if sobra<0:                               # aperta só o que tem folga
             fl=[g-max(3.2*S,0) for g in gaps]; gaps=[g+sobra*max(0,f)/sum(max(0,z) for z in fl) for g,f in zip(gaps,fl)]; log.append(('APERTOU',pi+1,round(sobra,1)))
@@ -595,18 +606,15 @@ def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12,banda='Banda Living',L1=
                 for b_ in v.ink:
                     if min(a[1],b_[1])-max(a[0],b_[0])>0 and a[3]+.08*S>b_[2]: log.append(('ENCOSTA',pi+1,u.i+1,a[4],b_[4],round(a[3]-b_[2],1)))
         if pi==0:
-            z=44.0
-            while tw(titulo,z)>330: z-=.5
-            out+=chars(titulo,W/2-tw(titulo,z)/2+1,73,z)+chars(inst,X0,56.1,16.0,TIMES)
+            out+=cabecalho(titulo,titulo2,sub)+chars(inst,X0,56.1,16.0,TIMES)
             if banda: out+=chars(banda,X1-tw(banda,16.0,TIMES),60,16.0,TIMES)
-            if sub: out+=chars(sub,W/2-tw(sub,14,TIMES)/2,97.5,14,TIMES)
         else: t=str(pi+1); out+=chars(t,W/2-tw(t,12.1)/2,827,12.1)
         pags.append(O(W=W,H=H,S=S)); ops.append(out)
     write(pags,ops,saida,f'{titulo} - {inst}',inst,banda); return log
 if __name__=='__main__':
-    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--arquivo'); ap.add_argument('--partes',default=''); ap.add_argument('--S',type=float,default=22); ap.add_argument('--abre',type=float,default=.12); ap.add_argument('--banda',default='Banda Living'); ap.add_argument('--L1',default='8,9',help='sistemas na primeira página (escolhe o melhor da lista)'); ap.add_argument('--nmax',type=int,default=10,help='máximo de sistemas nas outras páginas')
+    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--titulo2',help='segunda música, embaixo da primeira'); ap.add_argument('--arquivo'); ap.add_argument('--partes',default=''); ap.add_argument('--S',type=float,default=22); ap.add_argument('--abre',type=float,default=.12); ap.add_argument('--banda',default='Banda Living'); ap.add_argument('--L1',default='8,9',help='sistemas na primeira página (escolhe o melhor da lista)'); ap.add_argument('--nmax',type=int,default=10,help='máximo de sistemas nas outras páginas')
     a=ap.parse_args(); r=ET.parse(a.src).getroot(); nm={p.get('id'):p.findtext('part-name') for p in r.iter('score-part')}; os.makedirs(a.dst,exist_ok=True)
     for i,p in enumerate(r.findall('part')):
         if a.partes and str(i) not in a.partes.split(','): continue
         inst=nm[p.get('id')]; f=f'{a.dst}/{a.arquivo or a.titulo} - {inst}.pdf'; print(f)
-        for l in fazer(p,a.titulo,inst,f,a.S,a.subtitulo,a.abre,a.banda,[int(x) for x in a.L1.split(',')],a.nmax): print('   ',*l)
+        for l in fazer(p,a.titulo,inst,f,a.S,a.subtitulo,a.abre,a.banda,[int(x) for x in a.L1.split(',')],a.nmax,a.titulo2): print('   ',*l)

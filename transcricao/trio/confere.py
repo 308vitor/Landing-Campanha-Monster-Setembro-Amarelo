@@ -50,7 +50,7 @@ for idx,part in enumerate(r.findall('part')):
                 ed=[]
                 for b in bars:
                     if not ed or b-ed[-1]>.5*S: ed.append(b)
-                nx=[z for z in C if top-1.29*S<z[2]<bot+1.29*S]; x0=c[1]; mini=[z for z in nx if z[0] in HD|set(AC) and z[3]['size']<.7*S]; nx=[z for z in nx if z not in mini]   # apojaturas (e a semínima do andamento)
+                nx=[z for z in C if top-1.29*S<z[2]<bot+1.29*S]; x0=c[1]; mini=[z for z in nx if z[0] in HD|set(AC) and z[3]['size']<.7*S]; nx=[z for z in nx if z not in mini]; ig=[(q['matrix'][4],H-q['matrix'][5]) for q in pg.chars if q['text']=='=']; mini=[z for z in mini if not any(0<x-z[1]<.8*S and abs(y-z[2])<.3*S for x,y in ig)]   # só as apojaturas: a semínima de "= 115" é andamento
                 thick=[l for l in L if l['linewidth']>3 and abs((l['top']+l['bottom'])/2-(top+bot)/2)<1 and l['x1']-l['x0']>S]
                 first=len(P)==0; prev=x0; key=max([(i,k) for i,k in kc.items() if i<=len(P)],default=(0,key0))[1]
                 hdr=[z for z in nx if z[0] in AC and z[1]<x0+1.1*S+(.31 if key<0 or abs(key)<4 else .29)*S*abs(key)]
@@ -106,7 +106,7 @@ for idx,part in enumerate(r.findall('part')):
     elif arcos!=lig+cortes: print('ligaduras',inst,arcos,lig,cortes); bad+=1
     else: print(f'{inst}: {lig} ligaduras e todos os sinais conferidos')
     ea=[i+1 for i,a in AL if a!=AP[i]]; bad+=len(ea)
-    if any(AP): print(f'{inst}: {sum(map(len,AP))} apojaturas; diferentes: {ea}')
+    if any(AP) or ea: print(f'{inst}: {sum(map(len,AP))} apojaturas; diferentes: {ea}')
     Y=[[(k,[h[:2] for h in v]) if k=='n' else (k,v) for k,v in m] for m in X]
     e=[i+1 for i,(a,b) in enumerate(zip(P,Y)) if a!=b and [(k,sorted(v,key=lambda h:h[0])) if k=='n' else (k,v) for k,v in a]!=b]
     print(f'{inst}: PDF {len(P)} compassos, XML {len(Y)}; notas {sum(len(v) for m in Y for k,v in m if k=="n")}; diferentes: {e}; números de compasso ok: {all(a==b for a,b in nums)} ({len(nums)})'); bad+=len(e)+(len(P)!=len(Y))+sum(a!=b for a,b in nums)

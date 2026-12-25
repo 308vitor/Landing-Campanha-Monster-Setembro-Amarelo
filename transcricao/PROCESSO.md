@@ -102,6 +102,7 @@ partes e um PDF por instrumento, no formato da banda. Exemplos completos: `entre
      Crescendo e ligadura que atravessam a quebra de linha saem em duas partes; a ligadura de expressão desvia de hastes,
      barras e cabeças. Ainda não faz: segunda voz (o programa para e avisa); divisi vai como notas empilhadas.
    - Medley: `--subtitulo "MÚSICA - MÚSICA"` põe a segunda linha do título e `--arquivo "Nome"` muda o nome do arquivo.
+   - Duas músicas: `--titulo2 "Segunda música"` põe os dois nomes no mesmo tamanho, um embaixo do outro, como nas folhas da banda.
    - `--S 21` diminui a pauta e `--abre .45` afasta mais as linhas quando sobra página.
    - `--L1 7,8,9` diz quantas linhas a primeira página pode ter e `--nmax 11` o máximo nas outras: serve para a virada cair em pausa.
    - Quebra de página: em pausa, fora de ritornelo e fora do trecho entre o segno e o D.S.
@@ -120,7 +121,7 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Nas folhas de solo não vai mais "Banda Living": `partpdf.py ... --banda ""`.
 - Anacruse: `<measure number="0" implicit="yes">`; o PDF e o `confere.py` contam o 1 a partir do primeiro compasso inteiro.
 - Grade em PDF: `trio/gradepdf.py "Música - Grade.musicxml" "Título" "Música - Grade.pdf" --S 17` (trio) ou `--S 13.5 --grupos 2,5` (7 pautas:
-  colchete das flautas e dos metais). Fica na escrita de cada instrumento ("Grade transposta"). Confere com `trio/confere.py ... --grade`,
+  colchete das flautas e dos metais). Fica na escrita de cada instrumento ("Grade transposta"). Aceita mudança de tom no meio, `--rotulo Grade`, `--banda "Banda Living"` e `--titulo2`. Confere com `trio/confere.py ... --grade`,
   que relê pauta por pauta; ver também todas as páginas em imagem.
 - Separar o sopro com dois separadores diferentes, ler as notas nas duas saídas e conferir cada altura com uma medição direta de frequência (pYIN). Só entra nota confirmada.
 - Notas a olhar uma a uma no espectro: superagudos (os detectores perdem acima do Fá♯ agudo), notas fantasma e curvas de afinação (parecem três notas e são uma).
@@ -138,6 +139,11 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Frase repetida na música: ler cada vez separada e só depois comparar; as diferenças que sobram são do arranjo.
 - Dinâmica e articulação também são medidas: volume do trecho, força do ataque e quanto a nota soa em relação à figura escrita.
 - Redução para trio: trompete na linha de cima, tenor na melodia do bloco e trombone na segunda voz. Um baixo sozinho no trombone esvazia o acorde.
+
+### Só a grade em PDF, exportada do MuseScore
+- O PDF é vetorial: cada nota, pausa, acidente e articulação é um símbolo de fonte com posição exata. Ler com `pdfplumber` e escrever só o ritmo à mão.
+- Acento e staccato vão para a nota mais perto na página, não para a pauta mais perto (o acento do trombone cai colado no sax).
+- Arco entre duas notas vizinhas da mesma altura é ligadura de prolongamento; os outros são de expressão. Conferir a sequência lida com o ritmo escrito e as três vozes entre si.
 
 ## MIDI e VS dos metais (`vs/`)
 
