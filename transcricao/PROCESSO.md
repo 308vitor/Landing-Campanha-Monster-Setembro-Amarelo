@@ -152,7 +152,7 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Texto: `clef2=F4` abre a segunda pauta do piano e `&&` separa as mãos; `&` separa duas vozes na mesma pauta; `clef=P` é bateria
   (`bd sn hh ho hf rd cr t1 t2 t3`); `X` é cabeça em x (nota abafada) e `G` é nota-fantasma, entre parênteses. Guitarra e baixo levam `transpose=0,0,-1`.
 - PDF: `trio/partpdf.py` faz a parte de piano (chave, duas pautas alinhadas), acorde com segunda e acidentes em colunas, ponto por nota,
-  ligadura por nota do acorde e bateria a duas vozes. `trio/gradepdf.py ... --S 11 --grupos 2,5,1,2,1,1` faz a grade completa: 12 pautas, dois sistemas por página.
+  ligadura por nota do acorde e bateria a duas vozes. `trio/gradepdf.py ... --S 10.4 --grupos 2,5,1,2,1,1` faz a grade completa: 12 pautas, dois sistemas por página.
 - Tamanhos que deram certo em A4: piano `--S 17 --nmax 7`, bateria `--S 18 --nmax 11`, baixo e guitarra `--S 20`.
 - Virada de página: no piano, acorde parado também serve (o pedal segura e uma mão vira). Na bateria quase não há pausa: melhor menos páginas, com a quebra em fim de seção.
 - Conferir com `trio/confere_banda.py arquivo.musicxml arquivo.pdf`: relê cabeças, acidentes, pausas, pontos, barras, hastes, ligaduras de ponta a ponta,

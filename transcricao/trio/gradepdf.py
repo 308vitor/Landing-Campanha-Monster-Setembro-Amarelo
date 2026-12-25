@@ -90,7 +90,7 @@ def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',b
             y+=med[si][0]; tops=[y]
             for g in med[si][1]: tops.append(tops[-1]+g+un)
             if np>7 and si>i:                      # grade grande: dois traços inclinados separam um sistema do outro
-                for q in(0,.42): ym=(fundo+tops[0]-.9*S)/2+q*S; out.append(('poly',[(P.X0-1.5*S,ym+.2*S),(P.X0-.3*S,ym-.35*S),(P.X0-.3*S,ym-.12*S),(P.X0-1.5*S,ym+.43*S)],si))
+                for q in(0,.42): ym=(fundo+tops[0]-.9*S)/2+q*S; xd=X0s[1]-.3*S; out.append(('poly',[(xd-1.2*S,ym+.2*S),(xd,ym-.35*S),(xd,ym-.12*S),(xd-1.2*S,ym+.43*S)],si))      # na margem do sistema de baixo: não cobre o número do compasso
             o,sy,_=desenha(si,tops,est[si]); out+=o; fundo=sy[-1].bot
             for u,v in zip(sy,sy[1:]):
                 for a in u.ink:
