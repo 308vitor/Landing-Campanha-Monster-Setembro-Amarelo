@@ -39,7 +39,7 @@ def cifw(t,z): return sum(tw(c,z*(.95 if c in'♭♯' else 1),'CifraAc' if c in'
 # ------------------------------------------------------------------ leitura
 ARTS={'staccato':'.','accent':'>','tenuto':'-','strong-accent':'^'}
 def ler(part):
-    ms=[]; div=1; clef='G'; key=0; tm=tm0=(4,4); key0=None; wedge=None
+    ms=[]; div=1; clef='G'; key=0; tm=tm0=(4,4); key0=None; wedge=None; oit=0
     for i,m in enumerate(part.findall('measure')):
         M=O(i=i,num=m.get('number'),ev=[],texts=[],box=None,sinal=None,dyn=[],hair=[],cif=[],bpm=None,left=None,right=None,vs=None,ve=None,key=None,tm=None); t=0; apo=[]
         def nao(q): raise SystemExit(f'c{i+1}: {q} ainda não suportado')
@@ -66,6 +66,7 @@ def ler(part):
                         if d.get('type')=='stop': wedge.b=(i,t/div); wedge=None
                         else: wedge=O(t=d.get('type'),a=(i,t/div)); M.hair.append(wedge)
                     elif d.tag=='metronome': M.bpm=(d.findtext('beat-unit'),d.find('beat-unit-dot') is not None,d.findtext('per-minute'))
+                    elif d.tag=='octave-shift' and d.get('type') in('down','stop') and d.get('size','8')=='8': oit=-7 if d.get('type')=='down' else 0
                     else: nao(d.tag)
             elif e.tag=='barline':
                 lo=e.get('location','right'); M[lo]=e.findtext('bar-style') or M[lo]
@@ -78,7 +79,7 @@ def ler(part):
                 g=e.find('grace') is not None
                 d=0 if g else int(e.findtext('duration')); r=e.find('rest') is not None; h=None; no=e.find('notations')
                 if not r:
-                    p=e.find('pitch'); s=p.findtext('step'); k=(int(p.findtext('octave'))*7+STEPS.index(s))-(30 if clef=='G' else 18)
+                    p=e.find('pitch'); s=p.findtext('step'); k=(int(p.findtext('octave'))*7+STEPS.index(s))-(30 if clef=='G' else 18)+oit
                     h=O(k=k,acc=ACCT.get(e.findtext('accidental')),ts=any(x.get('type')=='start' for x in e.findall('tie')),te=any(x.get('type')=='stop' for x in e.findall('tie')))
                 if g:
                     if e.find('chord') is not None: nao('apojatura com mais de uma nota')
@@ -95,7 +96,7 @@ def ler(part):
                     elif c.tag=='articulations':
                         for a in c:
                             if a.tag in ARTS: E.arts.append(ARTS[a.tag])
-                            elif a.tag in('falloff','doit'): E[a.tag]=a.get('line-length') or True
+                            elif a.tag in('falloff','doit','scoop'): E[a.tag]=a.get('line-length') or True
                             else: nao(a.tag)
                     elif c.tag=='ornaments':
                         for a in c:
@@ -104,6 +105,7 @@ def ler(part):
                     elif c.tag in('glissando','slide'): E['gl_'+c.get('type')]=True
                     elif c.tag!='tied': nao(c.tag)
                 if apo: E.apo,apo=apo,[]
+                E.oit=bool(oit)
                 M.ev.append(E); t+=d
         for ev in M.ev: ev.heads.sort(key=lambda h:h.k)
         M.dur=tm[0]*4/tm[1]; ms.append(M)
@@ -130,6 +132,7 @@ def folga(e,n):
     a=.22 if n and any(h.acc for h in n.heads) else 0
     if e.heads and n and e.type in('16th','eighth') and not e.beams and e.heads[0].k+e.heads[-1].k<8: a+=.12 if n.rest else .16
     if n and n.apo: a+=apow(n)
+    if n and n.scoop: a+=.3
     if e.falloff and e.dots: a+=.2
     if e.doit: a+=.3
     if e.falloff=='long': a+=.55
@@ -239,7 +242,7 @@ def linhas(B,key0,S,L1s,nmax):
 
 # ------------------------------------------------------------------ gravação
 class Sis:
-    def __init__(s,S,top,out,i): s.S=S; s.top=top; s.bot=top+S; s.hs=S/8; s.out=out; s.i=i; s.ink=[]
+    def __init__(s,S,top,out,i): s.S=S; s.top=top; s.bot=top+S; s.hs=S/8; s.out=out; s.i=i; s.ink=[]; s.oit_prox=False
     def Y(s,k): return s.bot-k*s.hs
     def g(s,t,x,y,z,note=True):
         s.out.append(('g',t,x,y,z,s.i)); b=G.box(t)
@@ -375,6 +378,9 @@ def notas(s,b,f):
                 if not up: e.a_top=k+.5
             if e.fermata: s.g('U',e.x-.05*S,min(Y(max(9.5,hi+5.8)),Y(e.tip)-.12*S+G.box('U')[1]*S if e.up and e.type!='whole' else 1e9),S)
             if e.falloff: s.g('queda' if e.falloff=='long' else 'é',e.x+(.388+(.2 if e.dots else 0))*S,Y(hi)+.088*S,S)
+            if e.scoop:                                   # curva curta que chega na nota por baixo
+                xa,xb=e.x-(.5+(ACCX[e.heads[-1].acc]+.02 if e.heads[-1].acc else 0))*S,e.x-(.06+(ACCX[e.heads[-1].acc]+.02 if e.heads[-1].acc else 0))*S; ya,yb=Y(hi)+.4*S,Y(hi)+.03*S
+                s.out.append(('path',[('m',(xa,ya)),('c',(xa+.02*S,ya-.2*S),(xb-.22*S,yb),(xb,yb))],False,True,.06*S,0,0,s.i)); s.ink.append((xa,xb,yb,ya,'scoop'))
             if e.doit: s.g('⁄',e.x+.53*S,Y(hi)-.062*S,S)
     # quiálteras: número e colchetes do lado da haste
     q=[]
@@ -467,6 +473,21 @@ def sinais(s,B,ultimo):
         if tr: s.g('tr',x0,y,S,False)
         for q in range(max(1,int((x1-xw)/w+.15))): s.g('~tr',xw+q*w,y-.02*S,S,False)
         s.ink.append((x0,x1,y-.45*S,y,'tr'))
+    # oitava acima: 8va e tracejado, com gancho no fim quando não continua no próximo sistema
+    q=[e for _,e in E]; j=0
+    while j<len(q):
+        if not q[j].oit: j+=1; continue
+        i=j
+        while j<len(q) and q[j].oit: j+=1
+        f=j
+        while q[f-1].rest: f-=1
+        z=.5*S; x0=q[i].x-.1*S; x1=q[f-1].x+(HW[q[f-1].head]+.12)*S; w=tw('8va',z); y=s.top-.3*S; segue=j==len(q) and s.oit_prox
+        if segue: x1=X1-.05*S
+        while bate(s,x0,x1,y-.75*z-.05*S,y+.12*S): y-=.5
+        s.out+=chars('8va',x0,y,z); yl=y-.3*z; x=x0+w+.12*S
+        while x<x1-.02*S: s.l(x,yl,min(x+.2*S,x1),yl,.045*S,False); x+=.34*S
+        if not segue: s.l(x1,yl-.02*S,x1,yl+.3*S,.045*S,False)
+        s.ink.append((x0,x1,y-.75*z,y+.05*S,'8va'))
     # crescendo que vem do sistema anterior
     hh=.1875*S; meio=lambda xa,xb,y,a,b: (s.path([('m',(xa,y-hh*a)),('l',(xb,y-hh*b))],.5,'<'),s.path([('m',(xa,y+hh*a)),('l',(xb,y+hh*b))],.5,'<'))
     pend=[]
@@ -578,7 +599,7 @@ def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12,banda='Banda Living',L1=
             for si,(a,b) in enumerate(q):
                 s=Sis(S,tops[si],out,si); s.num=B[a].i+1-ana if a else None; s.casa=casa; s.hp=hp; bb=B[a:b]; prox=B[b] if b<n else None
                 key_=ks[a]
-                sistema(s,bb,key_,clef,tm,a==0,b==n,prox); nx=next((e for e in prox.ev),None) if prox is not None and prox.kind=='N' else None; ligaduras(s,bb,nx)
+                sistema(s,bb,key_,clef,tm,a==0,b==n,prox); nx=next((e for e in prox.ev),None) if prox is not None and prox.kind=='N' else None; ligaduras(s,bb,nx); s.oit_prox=nx is not None and bool(nx.oit)
                 if a: t=str(s.num); s.out+=chars(t,X0+.14*S,s.top-.8*S,.55*S); s.ink.append((X0+.14*S,X0+.14*S+tw(t,.55*S),s.top-1.25*S,s.top-.8*S,'num'))
                 tx.append(sinais(s,bb,b==n)); casa=s.aberta; hp=s.hp; sy.append(s)
             return out,sy,tx,casa,hp

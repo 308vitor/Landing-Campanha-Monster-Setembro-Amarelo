@@ -127,6 +127,10 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Notas a olhar uma a uma no espectro: superagudos (os detectores perdem acima do Fá♯ agudo), notas fantasma e curvas de afinação (parecem três notas e são uma).
 - O que aparece só num dos separadores pode ser vazamento do piano: comparar com a faixa do piano antes de escrever.
 - O solista toca atrás do tempo: o atraso é estimado frase a frase, senão colcheia vira semicolcheia pontuada.
+- Sax sozinho com reverb: o reverb fica aberto no estéreo e o sax no centro. Tirar do centro a energia do lado (L-R) limpa as notas rápidas.
+- Nota duvidosa em passagem rápida: olhar só os parciais que sobem em relação aos milissegundos anteriores; o que já soava é cauda.
+- Superagudo com a mão parada na posição do grave (dá para ver no vídeo) é série de harmônicos: escrever o som real e avisar.
+- `8va ... 8vae` no texto põe a oitava acima (`octave-shift` no MusicXML, altura real na nota); `S` desenha o scoop.
 - Prova final: reler o XML pronto, voltar para o som real e achar cada nota na gravação, na ordem.
 
 ### Arranjo de sopros tirado de gravação

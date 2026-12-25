@@ -20,7 +20,7 @@ ARC=[0,0]; NP=len(nm)
 KS={'sharp':[8,5,9,6,3,7,4],'flat':[4,7,3,6,2,5,1]}; bad=0
 for idx,part in enumerate(r.findall('part')):
     inst=nm[part.get('id')]; clef=part.findtext('measure/attributes/clef/sign'); base=30 if clef=='G' else 18; key0=int(part.findtext('measure/attributes/key/fifths'))
-    X=[]; Z=[]; AP=[]; AL=[]; kc={}; lig=0; EX=[]; ab=False       # EX[i]: há ligadura de expressão aberta ao entrar no compasso i
+    X=[]; Z=[]; AP=[]; AL=[]; kc={}; lig=0; EX=[]; ab=False; oit=0; OIT=0; OITP=0       # EX[i]: há ligadura de expressão aberta ao entrar no compasso i
     for mi,m in enumerate(part.findall('measure')):
         cur=[]; z=collections.Counter(); Z.append(z); EX.append(ab)
         for e in m.iter('slur'): ab=e.get('type')=='start'
@@ -30,10 +30,12 @@ for idx,part in enumerate(r.findall('part')):
         z['quialt']=sum(1 for e in m.iter('tuplet') if e.get('type')=='start'); z['caixa']=sum(1 for _ in m.iter('rehearsal'))
         lig+=sum(1 for e in m.iter('tie') if e.get('type')=='start')+sum(1 for e in m.iter('slur') if e.get('type')=='start')
         AP.append([])
-        for e in m.findall('note'):
-            if e.find('grace') is not None: p=e.find('pitch'); AP[-1].append((int(p.findtext('octave'))*7+ST.index(p.findtext('step'))-base,e.findtext('accidental'))); lig+=1; continue
+        for e in m:
+            if e.find('direction-type/octave-shift') is not None: oit=-7 if e.find('direction-type/octave-shift').get('type')=='down' else 0; OIT+=oit<0
+            if e.tag!='note': continue
+            if e.find('grace') is not None: p=e.find('pitch'); AP[-1].append((int(p.findtext('octave'))*7+ST.index(p.findtext('step'))-base+oit,e.findtext('accidental'))); lig+=1; continue
             if e.find('rest') is not None: cur.append(('r','R' if len(m.findall('note'))==1 else e.findtext('type'))); continue
-            p=e.find('pitch'); h=(int(p.findtext('octave'))*7+ST.index(p.findtext('step'))-base,e.findtext('accidental'),e.findtext('type'))
+            p=e.find('pitch'); h=(int(p.findtext('octave'))*7+ST.index(p.findtext('step'))-base+oit,e.findtext('accidental'),e.findtext('type'))
             if e.find('chord') is not None: cur[-1][1].append(h)
             else: cur.append(('n',[h]))
         X.append([(k,sorted(v,key=lambda h:h[0])) if k=='n' else (k,v) for k,v in cur])
@@ -43,6 +45,7 @@ for idx,part in enumerate(r.findall('part')):
             H=float(pg.height); C=[(ord(c['text']),c['matrix'][4],H-c['matrix'][5],c) for c in pg.chars if 0xE000<=ord(c['text'][0])<0xF000]
             clefs=sorted([c for c in C if c[0] in(0xE050,0xE062)],key=lambda c:c[2]); assert all((c[0]==0xE050)==(clef=='G') for c in clefs)
             L=[l for l in pg.lines]; cir=[c for c in pg.curves if c['fill'] and 1.5<c['width']<3.2 and abs(c['width']-c['height'])<.1]
+            OITP+=len(re.findall('8va',''.join(c['text'] for c in pg.chars)))
             arcos+=sum(1 for c in pg.curves if c['fill'] and c['stroke'] and c['width']>4)
             for ci,c in enumerate(clefs):
                 hl=sorted({round(l['top'],1) for l in L if abs(l['x1']-l['x0'])>500 and abs(l['top']-c[2])<25}); assert len(hl)==5,hl; top,bot=hl[0],hl[-1]; S=bot-top; hs=S/8
@@ -109,6 +112,7 @@ for idx,part in enumerate(r.findall('part')):
     if any(AP) or ea: print(f'{inst}: {sum(map(len,AP))} apojaturas; diferentes: {ea}')
     Y=[[(k,[h[:2] for h in v]) if k=='n' else (k,v) for k,v in m] for m in X]
     e=[i+1 for i,(a,b) in enumerate(zip(P,Y)) if a!=b and [(k,sorted(v,key=lambda h:h[0])) if k=='n' else (k,v) for k,v in a]!=b]
+    if OIT and OITP<OIT: print(inst,'8va no PDF',OITP,'no XML',OIT); bad+=1
     print(f'{inst}: PDF {len(P)} compassos, XML {len(Y)}; notas {sum(len(v) for m in Y for k,v in m if k=="n")}; diferentes: {e}; números de compasso ok: {all(a==b for a,b in nums)} ({len(nums)})'); bad+=len(e)+(len(P)!=len(Y))+sum(a!=b for a,b in nums)
     for i in e[:3]: print('   ',i,P[i-1],Y[i-1])
 if GRADE: print('ligaduras na grade:',ARC[0],'esperadas:',ARC[1]); bad+=ARC[0]!=ARC[1]

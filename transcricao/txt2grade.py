@@ -45,6 +45,7 @@ Diretivas (tokens soltos no compasso, valem na posição em que aparecem):
     cresc  dim  hp/        início de < , início de > , fim do hairpin
     tempo=120   metrônomo (semínima)    tempo=73.  semínima pontuada (6/8)   tempo=100h  mínima (2/2)
     T2/4        mudança de fórmula        K-2  mudança de armadura
+    8va  8vae   início / fim de oitava acima (a altura no texto continua a REAL, uma oitava acima do que se vê)
     rs  re      início / fim de ritornelo (repeat)
     dbl  fin    barra dupla (direita) / barra final
     dblL        barra dupla à esquerda (como o Notion exporta)
@@ -175,6 +176,8 @@ def build_part(p, head):
                 events.append(Ev(kind='rehearsal', text=t[1:].strip('"'))); continue
             if t.startswith('!'):
                 events.append(Ev(kind='dyn', text=t[1:])); continue
+            if t in ('8va', '8vae'):
+                events.append(Ev(kind='oitava', text='down' if t == '8va' else 'stop')); continue
             if t in ('cresc', 'dim', 'hp/'):
                 events.append(Ev(kind='wedge', text={'cresc': 'crescendo', 'dim': 'diminuendo', 'hp/': 'stop'}[t])); continue
             if t.startswith('tempo='):
@@ -441,6 +444,8 @@ def emit(head, parts, built):
                     w(f'      <direction placement="above"><direction-type><rehearsal enclosure="square">{escape(ev.text)}</rehearsal></direction-type></direction>')
                 elif ev.kind == 'dyn':
                     w(f'      <direction placement="below"><direction-type><dynamics><{ev.text}/></dynamics></direction-type></direction>')
+                elif ev.kind == 'oitava':
+                    w(f'      <direction placement="above"><direction-type><octave-shift type="{ev.text}" size="8"/></direction-type></direction>')
                 elif ev.kind == 'wedge':
                     w(f'      <direction placement="below"><direction-type><wedge type="{ev.text}"/></direction-type></direction>')
                 elif ev.kind == 'tempo':
