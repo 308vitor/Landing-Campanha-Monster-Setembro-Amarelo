@@ -157,6 +157,15 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Virada de página: no piano, acorde parado também serve (o pedal segura e uma mão vira). Na bateria quase não há pausa: melhor menos páginas, com a quebra em fim de seção.
 - Conferir com `trio/confere_banda.py arquivo.musicxml arquivo.pdf`: relê cabeças, acidentes, pausas, pontos, barras, hastes, ligaduras de ponta a ponta,
   articulações, dinâmica, cifras e o alinhamento entre as pautas. Vale para parte e para grade. O `confere.py` continua servindo para uma voz só.
+
+### Voz (melodia cantada)
+- Medir o canto na voz isolada com dois rastreadores de altura diferentes (pYIN e CREPE). Só vale a nota em que os dois concordam; onde discordam, olhar o espectro ampliado.
+- O canto chega um pouco depois do tempo e escorrega para dentro da nota. Escrever a nota em que ele para; o escorregão vira semicolcheia ligada só quando fica parado por mais ou menos 1/6 de tempo.
+- Ligadura de expressão = a mesma sílaba continua. Mudança de sílaba aparece no espectro (vogal muda) mesmo quando a altura repete.
+- Conferir a melodia escrita contra a curva cantada, deixando cada limite de nota andar até 1/5 de tempo, e repetir com tudo um semitom acima e abaixo: os controles têm que cair muito.
+- Voz masculina: clave de sol, `transpose=0,0,-1` (soa uma oitava abaixo). Parte com nome que começa com "Voz" leva a dinâmica em cima da pauta, porque embaixo vai a letra.
+- A letra não vai no arquivo (direito autoral): quem tem a letra digita no Notion. Deixar espaço embaixo das pautas: `partpdf.py ... --S 16.5 --abre 1.4 --abre_fim 1.6`.
+- Na grade a voz fica em cima de tudo: `gradepdf.py ... --S 9.5 --grupos 1,2,5,1,2,1,1` (13 pautas, dois sistemas por página).
 - Leitura: separar os instrumentos, ler as notas com dois leitores e só aceitar o que os dois confirmam ou o que aparece no espectro.
   Repetição de acorde fraca e notas a um semitom uma da outra são o que os leitores mais perdem.
 - Baixo: comparar pelos harmônicos; no grave a distância entre semitons é menor que a resolução da análise. Glissando e queda se veem na curva de afinação.

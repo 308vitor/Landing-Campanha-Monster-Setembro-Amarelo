@@ -67,10 +67,10 @@ def ler(part,pauta=None):
                     if d.tag=='words': M.texts.append((t/div,d.text,e.get('placement')=='below'))
                     elif d.tag=='rehearsal': M.box=d.text
                     elif d.tag in('segno','coda'): M.sinal=d.tag
-                    elif d.tag=='dynamics': M.dyn.append((t/div,d[0].tag))
+                    elif d.tag=='dynamics': M.dyn.append((t/div,d[0].tag,e.get('placement')=='above'))
                     elif d.tag=='wedge':
                         if d.get('type')=='stop': wedge.b=(i,t/div); wedge=None
-                        else: wedge=O(t=d.get('type'),a=(i,t/div)); M.hair.append(wedge)
+                        else: wedge=O(t=d.get('type'),a=(i,t/div),ac=e.get('placement')=='above'); M.hair.append(wedge)
                     elif d.tag=='metronome': M.bpm=(d.findtext('beat-unit'),d.find('beat-unit-dot') is not None,d.findtext('per-minute'))
                     elif d.tag=='octave-shift' and d.get('type') in('down','stop') and d.get('size','8')=='8': oit=-7 if d.get('type')=='down' else 0
                     else: nao(d.tag)
@@ -623,27 +623,29 @@ def sinais(s,B,ultimo):
         s.ink.append((x0,x1,y-.75*z,y+.05*S,'8va'))
     # crescendo que vem do sistema anterior
     hh=.1875*S; meio=lambda xa,xb,y,a,b: (s.path([('m',(xa,y-hh*a)),('l',(xb,y-hh*b))],.5,'<'),s.path([('m',(xa,y+hh*a)),('l',(xb,y+hh*b))],.5,'<'))
+    def alt(xa,xb,ac):                            # altura livre do sinal: embaixo da pauta, ou em cima (parte cantada)
+        y=s.top-.41*S if ac else s.bot+.41*S
+        while bate(s,xa,xb,*((y-hh,y+hh+.1*S) if ac else (y-hh-.1*S,y+hh))): y+=-.5 if ac else .5
+        return y
     prox=(B[-1].ms[-1].i+1,0); pend=[]            # sinal que acaba na 1ª nota do próximo sistema fecha no fim deste
     for h in s.hp:
-        xa=B[0].xl; dentro=h.b[0] in pos or h.b==prox; xb=X1-.1*S if not dentro or h.b==prox else xem(*h.b)-.25*S if pos[h.b[0]].kind=='N' and h.b[1]<pos[h.b[0]].dur else pos[h.b[0]].xr-.15*S; y=s.bot+.41*S
-        while bate(s,xa,xb,y-hh-.1*S,y+hh): y+=.5
+        xa=B[0].xl; dentro=h.b[0] in pos or h.b==prox; xb=X1-.1*S if not dentro or h.b==prox else xem(*h.b)-.25*S if pos[h.b[0]].kind=='N' and h.b[1]<pos[h.b[0]].dur else pos[h.b[0]].xr-.15*S; y=alt(xa,xb,h.ac)
         a,b=(.5,1) if h.t=='crescendo' else (.5,0); meio(xa,xb,y,a,b if dentro else a)
         if not dentro: pend.append(h)
-    # dinâmica embaixo
+    # dinâmica: embaixo; na parte cantada em cima, porque embaixo vai a letra
     for b in B:
         base=0
-        for on,d in b.dyn:
-            t={'sf':'sf','sfz':'ß','mf':'F','mp':'P','f':'f','p':'p','ff':'ƒ','fp':'Í','pp':'pp'}[d]; g=G.box(t); x=xem(b.i,on)-.1*S; y=s.bot+.78*S
-            while bate(s,x+g[0]*S,x+g[2]*S,y-g[3]*S-.08*S,y-g[1]*S): y+=.5
+        for on,d,ac in b.dyn:
+            t={'sf':'sf','sfz':'ß','mf':'F','mp':'P','f':'f','p':'p','ff':'ƒ','fp':'Í','pp':'pp'}[d]; g=G.box(t); x=xem(b.i,on)-.1*S; y=s.top+(g[1]-.25)*S if ac else s.bot+.78*S
+            while bate(s,x+g[0]*S,x+g[2]*S,y-(g[3]+.08*(not ac))*S,y-(g[1]-.08*ac)*S): y+=-.5 if ac else .5
             s.g(t,x,y,S)
         for h in b.hair:
             if h.b[0] not in pos and h.b!=prox:   # continua no próximo sistema
-                xa=xem(*h.a); xb=X1-.1*S; y=s.bot+.41*S
-                while bate(s,xa,xb,y-hh-.1*S,y+hh): y+=.5
+                xa=xem(*h.a); xb=X1-.1*S; y=alt(xa,xb,h.ac)
                 meio(xa,xb,y,*((0,.5) if h.t=='crescendo' else (1,.5))); pend.append(h); continue
-            xa=xem(*h.a); xb=X1-.1*S if h.b==prox else xem(*h.b)-.25*S if pos[h.b[0]].kind=='N' and h.b[1]<pos[h.b[0]].dur else pos[h.b[0]].xr-.15*S; hh=.1875*S; y=s.bot+.41*S
+            xa=xem(*h.a); xb=X1-.1*S if h.b==prox else xem(*h.b)-.25*S if pos[h.b[0]].kind=='N' and h.b[1]<pos[h.b[0]].dur else pos[h.b[0]].xr-.15*S; hh=.1875*S
             if h.b!=prox and h.b[1]>=pos[h.b[0]].dur: xb=max([e.x for e in pos[h.b[0]].ev if e.rest and e.x>xa] or [xb])-.25*S
-            while bate(s,xa,xb,y-hh-.1*S,y+hh): y+=.5
+            y=alt(xa,xb,h.ac)
             s.path([('m',(xb,y-hh)),('l',(xa,y)),('l',(xb,y+hh))] if h.t=='crescendo' else [('m',(xa,y-hh)),('l',(xb,y)),('l',(xa,y+hh))],.5,'<')
     s.hp=pend
     # casas de repetição

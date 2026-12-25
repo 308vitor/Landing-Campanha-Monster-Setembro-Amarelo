@@ -21,9 +21,9 @@ def ler(r):
     """pautas: nome e, por compasso, notas, pausas, apojaturas, sinais, cifras"""
     P=[]; info=[]
     for sp,part in zip(r.iter('score-part'),r.findall('part')):
-        n=int(part.findtext('.//staves') or 1); clef={}; div=1; tm=(4,4); oit=0; base=len(P); P+=[dict(nome=sp.findtext('part-name')+(f' (pauta {j+1})' if n>1 else ''),comp=[]) for j in range(n)]
+        n=int(part.findtext('.//staves') or 1); clef={}; div=1; tm=(4,4); oit=0; base=len(P); P+=[dict(nome=sp.findtext('part-name')+(f' (pauta {j+1})' if n>1 else ''),comp=[],dinac=False) for j in range(n)]; aberta=[0]*n
         for mi,m in enumerate(part.findall('measure')):
-            t=0; cs=[dict(notas=[],pausas=[],apo=[],sinais=C(),cif=[],din=C(),slur=0,gapo=0) for _ in range(n)]; vz={}
+            t=0; cs=[dict(notas=[],pausas=[],apo=[],sinais=C(),cif=[],din=C(),slur=0,gapo=0,vem=aberta[j]) for j in range(n)]; vz={}      # vem: ligaduras de expressão que já vêm abertas do compasso anterior
             for j in range(n): P[base+j]['comp'].append(cs[j])
             for e in m:
                 p=int(e.findtext('staff') or 1)-1
@@ -37,7 +37,7 @@ def ler(r):
                     if e.find('bass') is not None: s+='/'+e.findtext('bass/bass-step')+al(e.findtext('bass/bass-alter'))
                     cs[p]['cif'].append((Fr(t,div),s.replace('♯','#').replace('♭','b')))
                 elif e.tag=='direction':
-                    for d in e.iter('dynamics'): cs[p]['din'][d[0].tag]+=1
+                    for d in e.iter('dynamics'): cs[p]['din'][d[0].tag]+=1; P[base+p]['dinac']|=e.get('placement')=='above'
                     o=e.find('direction-type/octave-shift')
                     if o is not None: oit=-7 if o.get('type')=='down' else 0
                 elif e.tag=='note':
@@ -54,7 +54,7 @@ def ler(r):
                         else: c['notas'].append(z)
                         apo_=g
                         for a in ART: c['sinais'][a]+=sum(1 for _ in e.iter(a))
-                        c['slur']+=sum(1 for x in e.iter('slur') if x.get('type')=='start')
+                        q=[x.get('type') for x in e.iter('slur')]; c['slur']+=q.count('start'); aberta[p]+=q.count('start')-q.count('stop')
                     if not ac: t+=d
             for j in range(n):
                 c=cs[j]; c['vozes']=vz.get(j,[]); c['R']=not c['notas'] and len(c['pausas'])==1 and c['pausas'][0]['cheia']
@@ -91,9 +91,11 @@ def main():
                 if feito_c and num!=str(feito_c+(0 if ana else 1)): erro(f'pág {pi}: número de compasso {num!r}, esperado {feito_c+(0 if ana else 1)}')
                 y0=sis[0][0]-3.2*S if si==0 else (T[si-1][1]+sis[0][0])/2; y1=(sis[-1][1]+T[si+np][0])/2 if si+np<len(T) else sis[-1][1]+3.2*S
                 # apojatura fica à esquerda da nota; o cabeçalho (clave, armadura, fórmula) vai até o primeiro tempo
-                prev=x0; ini=feito_c; cif_x=[]
+                prev=x0; ini=feito_c; cif_x=[]; ant=T[si-1][1] if si else 0; pro=T[si+np][0] if si+np<len(T) else 1e9
+                d0,d1=sis[0][1],pro                    # onde fica a dinâmica do sistema; na parte cantada ela vai em cima da pauta
+                if P[0]['dinac']: d0,d1=(ant,sis[0][0]) if np==1 else ((ant+top0)/2 if si else 0,(sis[-1][1]+pro)/2)
                 for b in ed:
-                    dentro=[g for g in G if prev<g['x']<b and (y0<g['y']<y1 if g['c'] not in ABAIXO|ACIMA else sis[0][1]<g['y']<(T[si+np][0] if si+np<len(T) else 1e9) if g['c'] in ABAIXO else (T[si-1][1] if si else 0)<g['y']<sis[-1][0])]
+                    dentro=[g for g in G if prev<g['x']<b and (y0<g['y']<y1 if g['c'] not in ABAIXO|ACIMA else d0<g['y']<d1 if g['c'] in ABAIXO else ant<g['y']<sis[-1][0])]
                     h=[z for z in GR if prev<(z[0]+z[1])/2<b and abs(z[2]-(top0+bot0)/2)<1]
                     if h:
                         n=int(''.join(str(g['c']-0xE080) for g in sorted(dentro,key=lambda g:g['x']) if 0xE080<=g['c']<=0xE089 and g['y']<top0))
@@ -109,7 +111,7 @@ def main():
                 for p in range(np):
                     quer=[s for c in P[p]['comp'][ini:feito_c] for _,s in c['cif']]
                     if not quer: continue
-                    ta=sis[p][0]; ac=(sis[p-1][1]+ta)/2 if p else y0
+                    ta=sis[p][0]; ac=(sis[p-1][1]+ta)/2 if p else ant if np==1 else y0
                     ch=sorted([q for q in pg.chars if ord(q['text'][0])<0xE000 and ac<H-q['matrix'][5]<ta and q['fontname'].split('+')[-1].startswith(('LiberationSerif-Bold','DejaVuSans'))],key=lambda q:q['x0'])
                     tem=''.join(q['text'] for q in ch).replace('♯','#').replace('♭','b')
                     if tem!=''.join(quer): erro(f'{P[p]["nome"]}: cifras do sistema c{ini+(not ana)}: {tem} | {"".join(quer)}')
@@ -236,9 +238,6 @@ def ligaduras(P,a,b,ARC,y0,y1,S,hs,ana,nc):
                 else: erro(f'c{n["mi"]+(not ana)} {q["nome"]}: falta a volta da ligadura {n["k"]}')
         # expressão e apojatura: só a conta
     resta=[z for z in A if not z['u']]; w=sum(c['slur'] for q in P for c in q['comp'][a:b])+sum(c['gapo'] for q in P for c in q['comp'][a:b]); feito['ligaduras de expressão e de apojatura']+=w
-    ab=0
-    for q in P:                                            # ligadura de expressão que atravessa a quebra aparece nos dois sistemas
-        ini=sum(c['slur'] for c in q['comp'][:a]); ab+=q.get('ab',{}).get(a,0)
-    if len(resta)-w in(0,ab) or len(resta)==w:
+    if len(resta)==w+sum(q['comp'][a]['vem'] for q in P):     # ligadura de expressão que atravessa a quebra aparece nos dois sistemas
         for z in resta: z['u']=1
 if __name__=='__main__': main()

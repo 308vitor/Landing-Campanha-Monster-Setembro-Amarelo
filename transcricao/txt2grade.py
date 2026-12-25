@@ -21,6 +21,7 @@ Cada parte começa com:
     @part Trompete  | clef=G2 | key=-1 | transpose=-1,-2
     @part Guitarra  | clef=G2 | key=3 | transpose=0,0,-1        (terceiro número: oitavas, para quem soa uma oitava abaixo do escrito)
     @part Trombone  | clef=F4 | key=-3
+    @part Voz       | clef=G2 | key=3 | transpose=0,0,-1        (nome que começa com "Voz": dinâmica em cima, porque embaixo vai a letra)
     @part Piano     | clef=G2 | clef2=F4 | key=3      duas pautas (mão esquerda depois de "&&")
     @part Bateria   | clef=P                          bateria: bd bumbo, sn caixa, hh chimbal fechado, ho aberto, hf no pé,
                                                       rd condução, cr ataque, t1 t2 t3 tons (agudo, médio, surdo)
@@ -438,8 +439,8 @@ def emit(head, parts, built):
     # Notion reconhece o instrumento pelo instrument-sound (como nos próprios exports dele);
     # sem midi-program, para não trocar o nome por "Sax Tenor en Bb".
     sounds = {'sax alto': 'Sax alto (orq.)', 'sax': 'Sax tenor (Jazz)', 'trompete': 'Trompete', 'trombone': 'Trombone', 'flauta': 'Flauta',
-              'piano': 'Piano elétrico', 'guitarra': 'Guitarra elétrica', 'baixo': 'Baixo elétrico'}
-    progs = {'Piano elétrico': 5, 'Guitarra elétrica': 28, 'Baixo elétrico': 34}   # na base o programa GM ajuda a achar o timbre
+              'piano': 'Piano elétrico', 'guitarra': 'Guitarra elétrica', 'baixo': 'Baixo elétrico', 'voz': 'Voz'}
+    progs = {'Piano elétrico': 5, 'Guitarra elétrica': 28, 'Baixo elétrico': 34, 'Voz': 54}   # na base o programa GM ajuda a achar o timbre
     for i, p in enumerate(parts, 1):
         if p.perc:
             usa = [k for k in PERC if any(q[5] == k for m in built[i - 1] for ev in m['events'] if ev.kind == 'note' for q in ev.pitches)]
@@ -455,6 +456,7 @@ def emit(head, parts, built):
     w('  </part-list>')
     for i, (p, ms) in enumerate(zip(parts, built), 1):
         w(f'  <part id="P{i}">')
+        lado_din = 'above' if p.name.lower().startswith('voz') else 'below'     # parte cantada: embaixo vai a letra
         start = int(head.get('start', 1))
         for n, m in enumerate(ms, start):
             ts = m['ts']
@@ -516,11 +518,11 @@ def emit(head, parts, built):
                 elif ev.kind == 'rehearsal':
                     w(f'      <direction placement="above"><direction-type><rehearsal enclosure="square">{escape(ev.text)}</rehearsal></direction-type>{pauta}</direction>')
                 elif ev.kind == 'dyn':
-                    w(f'      <direction placement="below"><direction-type><dynamics><{ev.text}/></dynamics></direction-type>{pauta}</direction>')
+                    w(f'      <direction placement="{lado_din}"><direction-type><dynamics><{ev.text}/></dynamics></direction-type>{pauta}</direction>')
                 elif ev.kind == 'oitava':
                     w(f'      <direction placement="above"><direction-type><octave-shift type="{ev.text}" size="8"/></direction-type>{pauta}</direction>')
                 elif ev.kind == 'wedge':
-                    w(f'      <direction placement="below"><direction-type><wedge type="{ev.text}"/></direction-type>{pauta}</direction>')
+                    w(f'      <direction placement="{lado_din}"><direction-type><wedge type="{ev.text}"/></direction-type>{pauta}</direction>')
                 elif ev.kind == 'tempo':
                     if ev.text.endswith('h'):  # tempo=100h -> mínima = 100
                         bpm = ev.text[:-1]; snd = int(bpm) * 2
