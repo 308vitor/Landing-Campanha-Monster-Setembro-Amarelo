@@ -98,9 +98,12 @@ partes e um PDF por instrumento, no formato da banda. Exemplos completos: `entre
    espaço por duração, hastes, barras e textos usam as medidas das 41 partes prontas; a página vira em pausa.
    - Faz ritornelo, casas, segno, coda, D.S., troca de armadura, articulações, dinâmica, crescendo, queda, quiáltera e
      nome da música na caixa. Também cifras (uma altura só por sistema), apojatura de uma nota,
-     sextina e andamento. Ainda não faz: segunda voz e mudança de fórmula (o programa para e avisa).
+     sextina, andamento, mudança de fórmula de compasso, marcato, glissando, queda longa e trinado com linha ondulada.
+     Crescendo e ligadura que atravessam a quebra de linha saem em duas partes; a ligadura de expressão desvia de hastes,
+     barras e cabeças. Ainda não faz: segunda voz (o programa para e avisa); divisi vai como notas empilhadas.
    - Medley: `--subtitulo "MÚSICA - MÚSICA"` põe a segunda linha do título e `--arquivo "Nome"` muda o nome do arquivo.
    - `--S 21` diminui a pauta e `--abre .45` afasta mais as linhas quando sobra página.
+   - `--L1 7,8,9` diz quantas linhas a primeira página pode ter e `--nmax 11` o máximo nas outras: serve para a virada cair em pausa.
    - Quebra de página: em pausa, fora de ritornelo e fora do trecho entre o segno e o D.S.
 4. `trio/confere.py "Música - Grade.musicxml" pasta/ "Música"` relê os PDFs e compara cada nota com a grade,
    além de armaduras, pontos, articulações, ritornelos, casas, segno, coda e ligaduras.
@@ -122,10 +125,22 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - O solista toca atrás do tempo: o atraso é estimado frase a frase, senão colcheia vira semicolcheia pontuada.
 - Prova final: reler o XML pronto, voltar para o som real e achar cada nota na gravação, na ordem.
 
+### Arranjo de sopros tirado de gravação
+- As notas ficam em listas `[tempo, duração, altura, marcas]`, em batidas, uma lista por voz. `dados2grade.py` reparte em compassos,
+  corta as figuras onde a leitura pede, põe pausas, tercinas, acidentes de lembrete, dinâmica e textos, e escreve o `.grade.txt`.
+- Medir antes o andamento e o início de cada trecho: a introdução pode estar adiantada ou atrasada em relação à banda.
+- Voz interna de bloco: a nota fundamental quase some na mixagem. Conferir pelos harmônicos 2 a 5 (se sobem juntos e com a mesma
+  afinação, a nota está lá) antes de dizer que a voz não existe.
+- Quem toca o quê dentro do bloco sai do volume, do timbre e do lado do estéreo. É dedução: avisar na entrega.
+- Frase repetida na música: ler cada vez separada e só depois comparar; as diferenças que sobram são do arranjo.
+- Dinâmica e articulação também são medidas: volume do trecho, força do ataque e quanto a nota soa em relação à figura escrita.
+- Redução para trio: trompete na linha de cima, tenor na melodia do bloco e trombone na segunda voz. Um baixo sozinho no trombone esvazia o acorde.
+
 ## MIDI e VS dos metais (`vs/`)
 
 - `vs/grade2midi.py grade.musicxml saida.mid` faz o MIDI na ordem em que se toca (retornelos, casas, D.S. e coda), com uma faixa por
   instrumento em som real, uma faixa de click, os trechos como marcadores e as articulações (staccato, acentos, fp, crescendo, queda).
+  Anacruse com meio tempo: o click segue o compasso, não a primeira nota.
 - `vs/vs.py grade.musicxml pasta/` faz o VS em MP3: click no lado esquerdo, metais no direito, na melhor qualidade que cabe em 7,19 MB (limite do envio ao Drive).
   Precisa de `fluidsynth` e MuseScore General (só o click), `ffmpeg`, `numpy`, `scipy`, `mido` e do banco de sons abaixo. Os MP3 e o banco não ficam no repositório; os MIDI estão em `vs/midi/`.
 - Som dos metais: gravações reais, nota por nota. `vs/banco.py pasta_tinysol pasta_sax_tenor banco.pkl` monta o banco (afina em Lá 440, iguala volume e ataque) e

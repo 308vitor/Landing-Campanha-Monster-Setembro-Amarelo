@@ -8,6 +8,8 @@ import sys,os,re,math,argparse
 import xml.etree.ElementTree as ET
 AQUI=os.path.dirname(os.path.abspath(__file__)); SA=os.path.join(os.path.dirname(AQUI),'sax_alto')
 _c=os.getcwd(); sys.path.insert(0,SA); os.chdir(SA)
+from glyphs import MAP
+MAP.update({'tr':0xE566,'~tr':0xEAA4,'queda':0xE5D9})          # trinado, linha ondulada e queda longa
 from altopdf import G,write,RISE,ACCX,KSP,SHARPK,FLATK,FONT,sgn,rule_art
 from score import O
 from reportlab.pdfbase import pdfmetrics
@@ -35,11 +37,11 @@ def cifra(e):
 def cifw(t,z): return sum(tw(c,z*(.95 if c in'♭♯' else 1),'CifraAc' if c in'♭♯' else 'Cifra') for c in t)
 
 # ------------------------------------------------------------------ leitura
-ARTS={'staccato':'.','accent':'>','tenuto':'-'}
+ARTS={'staccato':'.','accent':'>','tenuto':'-','strong-accent':'^'}
 def ler(part):
-    ms=[]; div=1; clef='G'; key=0; tm=(4,4); key0=None; wedge=None
+    ms=[]; div=1; clef='G'; key=0; tm=tm0=(4,4); key0=None; wedge=None
     for i,m in enumerate(part.findall('measure')):
-        M=O(i=i,num=m.get('number'),ev=[],texts=[],box=None,sinal=None,dyn=[],hair=[],cif=[],bpm=None,left=None,right=None,vs=None,ve=None,key=None); t=0; apo=[]
+        M=O(i=i,num=m.get('number'),ev=[],texts=[],box=None,sinal=None,dyn=[],hair=[],cif=[],bpm=None,left=None,right=None,vs=None,ve=None,key=None,tm=None); t=0; apo=[]
         def nao(q): raise SystemExit(f'c{i+1}: {q} ainda não suportado')
         for e in m:
             if e.tag=='attributes':
@@ -51,8 +53,9 @@ def ler(part):
                     if not k and i: nao('armadura sem acidentes')
                     key=k; key0=k if key0 is None else key0
                 if e.find('time') is not None:
-                    if i: nao('mudança de fórmula')
-                    tm=(int(e.findtext('time/beats')),int(e.findtext('time/beat-type')))
+                    q=(int(e.findtext('time/beats')),int(e.findtext('time/beat-type')))
+                    if i and q!=tm: M.tm=q
+                    tm=q; tm0=q if i==0 else tm0
             elif e.tag=='direction':
                 for d in e.find('direction-type'):
                     if d.tag=='words': M.texts.append((t/div,d.text,e.get('placement')=='below'))
@@ -92,19 +95,28 @@ def ler(part):
                     elif c.tag=='articulations':
                         for a in c:
                             if a.tag in ARTS: E.arts.append(ARTS[a.tag])
-                            elif a.tag in('falloff','doit'): E[a.tag]=True
+                            elif a.tag in('falloff','doit'): E[a.tag]=a.get('line-length') or True
                             else: nao(a.tag)
+                    elif c.tag=='ornaments':
+                        for a in c:
+                            if a.tag=='trill-mark': E.trill=True
+                            elif a.tag!='wavy-line': nao(a.tag)
+                    elif c.tag in('glissando','slide'): E['gl_'+c.get('type')]=True
                     elif c.tag!='tied': nao(c.tag)
                 if apo: E.apo,apo=apo,[]
                 M.ev.append(E); t+=d
         for ev in M.ev: ev.heads.sort(key=lambda h:h.k)
-        ms.append(M)
-    return ms,clef,key0,tm
+        M.dur=tm[0]*4/tm[1]; ms.append(M)
+    tr=False                                       # o trinado continua nas notas ligadas
+    for e in (e for M in ms for e in M.ev): e.trc=tr and any(h.te for h in e.heads); tr=(e.trill or e.trc) and any(h.ts for h in e.heads)
+    lg=False                                       # ligadura de expressão aberta antes desta nota (para a quebra de sistema)
+    for e in (e for M in ms for e in M.ev): e.sl_in=lg; lg=bool(e.slur_start) or lg and not e.slur_stop
+    return ms,clef,key0,tm0
 def blocos(ms):
     """compassos de pausa seguidos viram uma pausa longa (corta em texto, barra dupla, casa e ritornelo)"""
     B=[]; key=None
     for m in ms:
-        r=len(m.ev)==1 and m.ev[0].rest and m.ev[0].full; solto=m.texts or m.box or m.sinal or m.dyn or m.hair or m.left or m.vs or m.key is not None
+        r=len(m.ev)==1 and m.ev[0].rest and m.ev[0].full; solto=m.texts or m.box or m.sinal or m.dyn or m.hair or m.left or m.vs or m.key is not None or m.tm
         if r and B and B[-1].kind in'HR' and not solto and not B[-1].right and not B[-1].ve: q=B[-1]; q.n+=1; q.kind='H'; q.right=m.right; q.ve=m.ve; q.ms.append(m); continue
         B.append(O({**m,'kind':'R' if r else 'N','n':1,'ms':[m]}))
     return B
@@ -120,6 +132,8 @@ def folga(e,n):
     if n and n.apo: a+=apow(n)
     if e.falloff and e.dots: a+=.2
     if e.doit: a+=.3
+    if e.falloff=='long': a+=.55
+    if e.gl_start: a+=.45
     return a
 def larg(b,S):
     """(fixo, elástico) em S"""
@@ -137,17 +151,18 @@ def larg(b,S):
     if b.vs and b.kind=='R': el=max(el,2.4)
     return fim,el
 def kwid(k): return KSP['#' if k>0 else 'b']*(abs(k)-1)
-def cabeca(key,first,rs=False):
+def cabeca(key,first,rs=False,tq=None):
+    assert not(rs and tq and not first),'ritornelo junto com mudança de fórmula no começo do sistema'
     x=.188+1.088+(kwid(key) if key else 0)
     if rs and not first: return x,x+.65+.231+.23
-    if first: x+=(.55 if key>0 else .5 if key else -.06); return x,x+.4
+    if first or tq: x+=(.55 if key>0 else .5 if key else -.06); return x,x+.4
     return x,x+(.2 if key else -.05)
-DBL=.1625; LL='light-light'
+DBL=.1625; LL='light-light'; TQ=.6                 # espaço da nova fórmula de compasso
 def emenda(p,b):
     """espaço entre a barra de p e o começo da música em b, no meio do sistema"""
     g=.231+.23 if b.left=='repeat' else .1 if p.right=='repeat' else DBL if p.right==LL else 0
     if b.key is not None: g+=.25+kwid(b.key)+.2
-    return g
+    return g+(TQ if b.tm else 0)
 def linhas(B,key0,S,L1s,nmax):
     """quebra de sistemas e de páginas: larguras perto das suas, virada de página em pausa"""
     n=len(B); F=[larg(b,S) for b in B]; tot=(X1-X0)/S; ks=[]; k=key0
@@ -168,11 +183,14 @@ def linhas(B,key0,S,L1s,nmax):
     def custo(i,j,first):
         fim=.43 if j==n else .031+(DBL if B[j-1].right==LL else 0)+(.1 if B[j-1].right=='repeat' else 0)
         if j<n and B[j].key is not None: fim+=.25+kwid(B[j].key)+.55
-        av=tot-cabeca(ks[i],first,B[i].left=='repeat')[1]-fim-sum(E[i+1:j]); f=(av-sum(a for a,_ in F[i:j]))/sum(b for _,b in F[i:j])
+        if j<n and B[j].tm: fim+=TQ
+        av=tot-cabeca(ks[i],first,B[i].left=='repeat',B[i].tm)[1]-fim-sum(E[i+1:j]); f=(av-sum(a for a,_ in F[i:j]))/sum(b for _,b in F[i:j])
         if f<.92: return None
         c=(math.log(f/1.1)*4)**2+(2.5 if j-i==1 else 0)
         if j<n:
             b=B[j]
+            if B[j-1].kind=='N' and B[j-1].ev[-1].gl_start: c+=40     # glissando não atravessa a quebra
+            if b.kind=='N' and b.ev[0].sl_in: c+=.6  # ligadura cortada: só se compensar
             if b.texts: c-=.35                      # seção nova começa no sistema
             if B[j-1].right: c-=.25
             if b.box or b.sinal=='coda': c-=2.5
@@ -182,7 +200,7 @@ def linhas(B,key0,S,L1s,nmax):
     def virada(j):
         a=0
         for b in reversed(B[:j]):
-            for e in reversed(b.ev if b.kind=='N' else [O(rest=True,d=4*b.n)]):
+            for e in reversed(b.ev if b.kind=='N' else [O(rest=True,d=sum(m.dur for m in b.ms))]):
                 if not e.rest: break
                 a+=e.d
             else: continue
@@ -234,12 +252,13 @@ def armadura(s,key,x,clef):
     ks=[k-(0 if clef=='G' else 2) for k in (SHARPK if key>0 else FLATK)[:abs(key)]]; q='#' if key>0 else 'b'
     for j,k in enumerate(ks): s.g(q,x+j*KSP[q]*s.S,s.Y(k),s.S)
 def sistema(s,B,key,clef,tm,first,last,prox=None):
-    S=s.S; Y=s.Y; tot=(X1-X0)/S; rs0=B[0].left=='repeat'; hx,hend=cabeca(key,first,rs0)
+    S=s.S; Y=s.Y; tot=(X1-X0)/S; rs0=B[0].left=='repeat'; hx,hend=cabeca(key,first,rs0,B[0].tm)
     for i in range(5): s.l(X0,Y(2*i),X1,Y(2*i),.0156*S,False)
     s.g('&' if clef=='G' else '?',X0+.188*S,Y(2 if clef=='G' else 6),S)
     if key: armadura(s,key,X0+1.276*S,clef)
-    if first:
-        for v,y in((tm[0],.8),(tm[1],.2)): s.g(str(v),X0+hx*S,s.bot-y*S,S)
+    def formula(q,x):
+        for v,y in((q[0],.8),(q[1],.2)): s.g(str(v),x,s.bot-y*S,S)
+    if first or B[0].tm: formula(tm if first else B[0].tm,X0+hx*S)
     bar=lambda x,w=.0625: s.l(x,s.top,x,s.bot,w*S,False)
     def pontos(x):
         for k in(5,3): r=.0625*S; s.out.append(('dot',x+r,Y(k),r,s.i))
@@ -248,6 +267,8 @@ def sistema(s,B,key,clef,tm,first,last,prox=None):
     nk=prox.key if prox is not None else None; ult=B[-1].right
     fim=.43 if last else .031+(DBL if ult==LL else 0)+(.1 if ult=='repeat' else 0)
     if nk is not None: fim+=.25+kwid(nk)+.55
+    nt=prox.tm if prox is not None else None
+    if nt: fim+=TQ
     f=(tot-hend-fim-sum(E)-sum(a for a,_ in F))/sum(b for _,b in F)
     if rs0: abre(X0+(hx+.65)*S)
     x=X0+hend*S
@@ -260,7 +281,8 @@ def sistema(s,B,key,clef,tm,first,last,prox=None):
                 bar(xb)
                 if p.right==LL: bar(xb+DBL*S)
             x=xb+E[j]*S; b.xb=xb
-            if b.key is not None: armadura(s,b.key,x-(kwid(b.key)+.2)*S,clef)
+            if b.key is not None: armadura(s,b.key,x-(kwid(b.key)+.2+(TQ if b.tm else 0))*S,clef)
+            if b.tm: formula(b.tm,x-.4*S)
         else: b.xb=X0+(hx+.25)*S if not first else x-.1*S
         b.xl=x; b.xr=x+(fx+el*f)*S; b.f=f
         if b.right=='repeat': bar(b.xr-.0*S,.2); bar(b.xr-.231*S); pontos(b.xr-.475*S)
@@ -271,6 +293,7 @@ def sistema(s,B,key,clef,tm,first,last,prox=None):
                 bar(b.xr)
                 if b.right==LL: bar(b.xr+DBL*S)
             if nk is not None: armadura(s,nk,b.xr+((DBL if ult==LL else 0)+.25)*S,clef)
+            if nt: formula(nt,b.xr+((DBL if ult==LL else 0)+(.25+kwid(nk)+.55 if nk is not None else 0)+.2)*S)
         if b.kind=='H':
             a,c=b.xl+.53*S,xr-.48*S; y=s.bot-.5*S; s.l(a,y,c,y,.175*S)
             for q_ in(a,c): s.l(q_,y-.175*S,q_,y+.175*S,.075*S)
@@ -310,7 +333,7 @@ def notas(s,b,f):
             p,q=c[0],c[-1]; d=q.far-p.far; r=sgn(d)*RISE[min(abs(d),8)]; inner=[e.far for e in c]
             if len(c)>2 and (max(inner[1:-1])*sg>=max(sg*inner[0],sg*inner[-1]) if up else min(inner[1:-1])<=min(inner[0],inner[-1])) and d: r=0
             lx=q.sx-p.sx; ln=lambda x:r*(x-p.sx)/lx
-            base=sg*max(max(sg*e.far+6.2,3.2 if up else -4.8)-sg*ln(e.sx) for e in c)
+            base=sg*max(max(sg*e.far+6.2+(1.6 if any(z.beams.get(3) for z in c) else 0),3.2 if up else -4.8)-sg*ln(e.sx) for e in c)
             T=lambda x:base+ln(x)
             for e in c: e.tip=T(e.sx)
             def beam(xa,xb,n):
@@ -341,11 +364,13 @@ def notas(s,b,f):
                 for d in range(e.dots): r=.05*S; xx=e.x+HW[e.head]*S+(.1+.15*d)*S+(.13*S if up and len(c)==1 and e.type in('eighth','16th') else 0); s.out.append(('dot',xx+r,Y(h.k+(0 if h.k%2 else 1)),r,s.i)); s.ink.append((xx,xx+2*r,Y(h.k+1),Y(h.k),'.'))
             for j in led: s.l(e.x-.107*S,Y(j),e.x+(HW[e.head]+(.18 if e.head=='w' else .097))*S,Y(j),.0156*S)
             hi,lo=e.heads[-1].k,e.heads[0].k; e.a_top=hi
-            for a in e.arts:
-                k=rule_art(a,not up,hi if not up else lo); s.g(a,e.x+(.08 if a=='.' else -.03)*S,Y(k),S)
+            ref=hi if not up else lo
+            for a in sorted(e.arts,key='.->^'.index):
+                if a=='^': k=max(8.8,e.a_top+1.8 if not up or e.type=='whole' else e.tip+.8); s.g(a,e.x-.02*S,Y(k),S); e.a_top=k+2.7; continue      # sempre em cima
+                k=rule_art(a,not up,ref); s.g(a,e.x+(.08 if a=='.' else -.03)*S,Y(k),S); ref=k-.7 if not up else k+.64
                 if not up: e.a_top=k+.5
             if e.fermata: s.g('U',e.x-.05*S,min(Y(max(9.5,hi+5.8)),Y(e.tip)-.12*S+G.box('U')[1]*S if e.up and e.type!='whole' else 1e9),S)
-            if e.falloff: s.g('é',e.x+(.388+(.2 if e.dots else 0))*S,Y(hi)+.088*S,S)
+            if e.falloff: s.g('queda' if e.falloff=='long' else 'é',e.x+(.388+(.2 if e.dots else 0))*S,Y(hi)+.088*S,S)
             if e.doit: s.g('⁄',e.x+.53*S,Y(hi)-.062*S,S)
     # quiálteras: número e colchetes do lado da haste
     q=[]
@@ -378,6 +403,19 @@ def ligaduras(s,B,prox):
         L=xb-xa; sg=1 if up else -1; ya=s.Y(k+sg*c); yb=s.Y((k if kb is None else kb)+sg*c); h=(hh or min(max(.2*L,.134*S),.3*S))*sg; th=.045*S*sg if hh is None else .031*S*sg
         a,b,q,d=(xa,ya),(xa+t*L,ya+(yb-ya)*t-h),(xb-t*L,yb-(yb-ya)*t-h),(xb,yb); s.out.append(('path',[('m',a),('c',b,q,d),('c',(q[0],q[1]+th),(b[0],b[1]+th),a),('h',)],True,True,w,0,0,s.i))
         ys=[ya,yb,(ya+yb)/2-h*.75]; s.ink.append((xa,xb,min(ys),max(ys),'~'))
+    def exp(q,xa,xb,ini=True,fim=True):
+        """ligadura de expressão sobre as notas q: passa por cima de cabeças e hastes, em vez de cortar"""
+        up=not all(z.up for z in q); sg=1 if up else -1; ka,kb=(z.heads[-1 if up else 0].k for z in(q[0],q[-1])); h=max(.2,.09*(xb-xa)/S)*S; haste=lambda z:up and z.up and z.type!='whole'
+        if ini and haste(q[0]): ka=q[0].tip-.8; xa=q[0].sx
+        if fim and haste(q[-1]): kb=q[-1].tip-.8; xb=q[-1].sx
+        ob=[(z.sx,s.Y(z.tip)) if haste(z) else (z.x+.17*S,s.Y(z.heads[-1 if up else 0].k+sg)) for z in q[ini:len(q)-fim]]; ya,yb=s.Y(ka+sg*2.1),s.Y(kb+sg*2.1); L=xb-xa
+        def livre(h):
+            for u in range(1,40):
+                u/=40; v=1-u; x=v**3*xa+3*v*v*u*(xa+.2*L)+3*v*u*u*(xb-.2*L)+u**3*xb; y=v**3*ya+3*v*v*u*(ya+.2*(yb-ya)-sg*h)+3*v*u*u*(yb-.2*(yb-ya)-sg*h)+u**3*yb
+                if any(abs(x-ox)<=L/40+.02*S and (oy-y)*sg<.09*S for ox,oy in ob): return False
+            return True
+        while not livre(h) and h<2.2*S: h+=.05*S
+        arc(xa,xb,ka,up,kb,2.1,.55,h)
     sl=None
     for j,e in enumerate(E):
         if e.rest: continue
@@ -389,10 +427,16 @@ def ligaduras(s,B,prox):
                     assert prox and any(q.k==h.k and q.te for q in prox.heads); arc(e.x+.16*S,X1-.12*S,h.k,up)
                 else: assert any(q.k==h.k and q.te for q in n.heads),'ligadura solta'; arc(e.x+.16*S,n.x+.15*S,h.k,up)
             if h.te and j==0: arc(e.x-.5*S,e.x+.15*S,h.k,up)
-        if e.slur_stop:
-            assert sl is not None,'ligadura de expressão cortada'; q=E[sl:j+1]; up=not all(z.up for z in q if not z.rest); m=[z.heads[-1 if up else 0].k for z in q if not z.rest]
-            arc(q[0].x+.17*S,e.x+.17*S,m[0],up,m[-1],2.1,.55,max(.2,.09*(e.x-q[0].x)/S)*S); sl=None
+        if e.gl_start:                            # glissando: reta da nota até a próxima
+            n=E[j+1] if j+1<len(E) else None; assert n is not None and not n.rest,'glissando sem nota de chegada no mesmo sistema'
+            a,b=e.heads[-1],n.heads[-1]; d=(b.k>a.k)-(b.k<a.k); xa=e.x+(HW[e.head]+.1+.15*e.dots)*S; xb=n.x-(.1+(ACCX[b.acc]+.02 if b.acc else 0)+(apow(n) if n.apo else 0))*S; ya,yb=s.Y(a.k+.5*d),s.Y(b.k-.5*d)
+            s.l(xa,ya,xb,yb,.06*S,False)
+            for q in range(5): s.ink.append((xa+(xb-xa)*q/5,xa+(xb-xa)*(q+1)/5,*sorted((ya+(yb-ya)*q/5,ya+(yb-ya)*(q+1)/5)),'gl'))
+        if e.slur_stop:                           # sl None: a ligadura veio do sistema anterior
+            q=[z for z in E[sl or 0:j+1] if not z.rest]; exp(q,q[0].x+.17*S if sl is not None else E[0].x-.75*S,e.x+.17*S,ini=sl is not None); sl=None
         if e.slur_start: sl=j
+    if sl is not None:                            # e esta continua no próximo
+        q=[z for z in E[sl:] if not z.rest]; xa=q[0].x+.17*S; exp(q,xa,max(X1-.12*S,xa+.5*S),fim=False)
 def bate(s,x0,x1,y0,y1,L=()):
     f=lambda k:.35*s.S if k[4].isdigit() else 0
     return any(k[0]-f(k)<x1 and k[1]+f(k)>x0 and k[2]<y1 and k[3]>y0 for k in s.ink)
@@ -407,6 +451,26 @@ def sinais(s,B,ultimo):
             for e in b.ev:
                 if e.on>=on-1e-6: return e.x
         return b.xr if on or b.kind!='N' else b.xl
+    # trinado: tr e linha ondulada até o fim da nota (ou das notas ligadas a ela)
+    E=[(b,e) for b in B if b.kind=='N' for e in b.ev]; j=0
+    while j<len(E):
+        b,e=E[j]; j+=1
+        if not(e.trill or e.trc): continue
+        x0=e.x-.05*S; tr=e.trill
+        while j<len(E) and E[j][1].trc: b=E[j][0]; j+=1
+        x1=E[j][1].x-.3*S if j<len(E) and E[j][0] is b else b.xr-.15*S; y=s.top-.25*S; xw=x0+(.47*S if tr else 0); w=.519*S
+        while bate(s,x0,x1,y-.45*S-.06*S,y+.08*S): y-=.5
+        if tr: s.g('tr',x0,y,S,False)
+        for q in range(max(1,int((x1-xw)/w+.15))): s.g('~tr',xw+q*w,y-.02*S,S,False)
+        s.ink.append((x0,x1,y-.45*S,y,'tr'))
+    # crescendo que vem do sistema anterior
+    hh=.1875*S; meio=lambda xa,xb,y,a,b: (s.path([('m',(xa,y-hh*a)),('l',(xb,y-hh*b))],.5,'<'),s.path([('m',(xa,y+hh*a)),('l',(xb,y+hh*b))],.5,'<'))
+    pend=[]
+    for h in s.hp:
+        xa=B[0].xl; dentro=h.b[0] in pos; xb=X1-.1*S if not dentro else xem(*h.b)-.25*S if pos[h.b[0]].kind=='N' and h.b[1]<pos[h.b[0]].dur else pos[h.b[0]].xr-.15*S; y=s.bot+.41*S
+        while bate(s,xa,xb,y-hh-.1*S,y+hh): y+=.5
+        a,b=(.5,1) if h.t=='crescendo' else (.5,0); meio(xa,xb,y,a,b if dentro else a)
+        if not dentro: pend.append(h)
     # dinâmica embaixo
     for b in B:
         base=0
@@ -415,11 +479,15 @@ def sinais(s,B,ultimo):
             while bate(s,x+g[0]*S,x+g[2]*S,y-g[3]*S-.08*S,y-g[1]*S): y+=.5
             s.g(t,x,y,S)
         for h in b.hair:
-            assert h.b[0] in pos,'crescendo atravessa o sistema'
-            xa=xem(*h.a); xb=xem(*h.b)-.25*S if pos[h.b[0]].kind=='N' and h.b[1]<4 else pos[h.b[0]].xr-.15*S; hh=.1875*S; y=s.bot+.41*S
-            if h.b[1]>=4: xb=max([e.x for e in pos[h.b[0]].ev if e.rest] or [xb])-.25*S
+            if h.b[0] not in pos:                 # continua no próximo sistema
+                xa=xem(*h.a); xb=X1-.1*S; y=s.bot+.41*S
+                while bate(s,xa,xb,y-hh-.1*S,y+hh): y+=.5
+                meio(xa,xb,y,*((0,.5) if h.t=='crescendo' else (1,.5))); pend.append(h); continue
+            xa=xem(*h.a); xb=xem(*h.b)-.25*S if pos[h.b[0]].kind=='N' and h.b[1]<pos[h.b[0]].dur else pos[h.b[0]].xr-.15*S; hh=.1875*S; y=s.bot+.41*S
+            if h.b[1]>=pos[h.b[0]].dur: xb=max([e.x for e in pos[h.b[0]].ev if e.rest and e.x>xa] or [xb])-.25*S
             while bate(s,xa,xb,y-hh-.1*S,y+hh): y+=.5
             s.path([('m',(xb,y-hh)),('l',(xa,y)),('l',(xb,y+hh))] if h.t=='crescendo' else [('m',(xa,y-hh)),('l',(xb,y)),('l',(xa,y+hh))],.5,'<')
+    s.hp=pend
     # casas de repetição
     a=s.casa; ab=None
     for j,b in enumerate(B):
@@ -451,6 +519,7 @@ def sinais(s,B,ultimo):
             if below: x=max(b.ev[0].x,b.xr-w-.35*S) if b.kind=='N' else x
             elif dir_: x=b.xr-w
             elif b.sinal and on==0: x=b.xb+(1.2 if b.sinal=='segno' else 3.2)*S
+            elif on and b.kind=='N': x=xem(b.i,on)-.1*S                    # no meio do compasso: em cima da nota
             x=min(x,X1-w-.05*S); y=(s.top-.3*S) if not below else s.bot+.75*S
             for _ in range(300):
                 if not bate(s,x-.8,x+w+.8,y-.72*z-(.1 if not below else .12)*S,y+(.08*z+.1*S if not below else .1*z)): break
@@ -484,22 +553,22 @@ def sinais(s,B,ultimo):
             s.path([('m',(x,y1-h)),('l',(x+w,y1-h)),('l',(x+w,y1)),('l',(x,y1)),('h',)],1.0,'caixa'); s.out+=chars(b.box,x+1.5*S/22,y1-2.5*S/22,z2); W_.append((f'[{b.box}]',round((s.top-y1)/S,2)))
     return W_
 
-def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12,banda='Banda Living'):
+def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12,banda='Banda Living',L1=(8,9),nmax=10):
     ana=part.find('measure').get('implicit')=='yes'
-    ms,clef,key,tm=ler(part); B=blocos(ms); (c,seqs),ks=linhas(B,key,S,(8,9),10)
-    n=len(B); log=[]; ops=[]; pags=[]; GAP=3.58*S; ini=0; casa=False
+    ms,clef,key,tm=ler(part); B=blocos(ms); (c,seqs),ks=linhas(B,key,S,L1,nmax)
+    n=len(B); log=[]; ops=[]; pags=[]; GAP=3.58*S; ini=0; casa=False; hp=[]
     for pi,q in enumerate(seqs):
-        def desenha(tops,casa):
+        def desenha(tops,casa,hp):
             out=[]; sy=[]; tx=[]
             for si,(a,b) in enumerate(q):
-                s=Sis(S,tops[si],out,si); s.num=B[a].i+1-ana if a else None; s.casa=casa; bb=B[a:b]; prox=B[b] if b<n else None
+                s=Sis(S,tops[si],out,si); s.num=B[a].i+1-ana if a else None; s.casa=casa; s.hp=hp; bb=B[a:b]; prox=B[b] if b<n else None
                 key_=ks[a]
                 sistema(s,bb,key_,clef,tm,a==0,b==n,prox); nx=next((e for e in prox.ev),None) if prox is not None and prox.kind=='N' else None; ligaduras(s,bb,nx)
                 if a: t=str(s.num); s.out+=chars(t,X0+.14*S,s.top-.8*S,.55*S); s.ink.append((X0+.14*S,X0+.14*S+tw(t,.55*S),s.top-1.25*S,s.top-.8*S,'num'))
-                tx.append(sinais(s,bb,b==n)); casa=s.aberta; sy.append(s)
-            return out,sy,tx,casa
+                tx.append(sinais(s,bb,b==n)); casa=s.aberta; hp=s.hp; sy.append(s)
+            return out,sy,tx,casa,hp
         # 1ª passada: quanto cada sistema precisa de distância do anterior
-        _,sy,_,_=desenha([1000*i for i in range(len(q))],casa); gaps=[]
+        _,sy,_,_,_=desenha([1000*i for i in range(len(q))],casa,hp); gaps=[]
         for u,v in zip(sy,sy[1:]):
             need=0
             for a in u.ink:
@@ -515,7 +584,7 @@ def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12,banda='Banda Living'):
         elif pi<len(seqs)-1 and gaps and sobra>.05*S*len(gaps): gaps=[g+min(abre*S,sobra/len(gaps)) for g in gaps]
         tops=[y0]
         for g in gaps: tops.append(tops[-1]+g)
-        out,sy,tx,casa=desenha(tops,casa)
+        out,sy,tx,casa,hp=desenha(tops,casa,hp)
         for si,(a,b) in enumerate(q): log.append((pi+1,si+1,f'c{B[a].i+1-ana}-{B[b-1].i+B[b-1].n-ana}',round(B[a].f,2),tx[si]))
         for u,v in zip(sy,sy[1:]):
             for a in u.ink:
@@ -531,9 +600,9 @@ def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12,banda='Banda Living'):
         pags.append(O(W=W,H=H,S=S)); ops.append(out)
     write(pags,ops,saida,f'{titulo} - {inst}',inst,banda); return log
 if __name__=='__main__':
-    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--arquivo'); ap.add_argument('--partes',default=''); ap.add_argument('--S',type=float,default=22); ap.add_argument('--abre',type=float,default=.12); ap.add_argument('--banda',default='Banda Living')
+    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--arquivo'); ap.add_argument('--partes',default=''); ap.add_argument('--S',type=float,default=22); ap.add_argument('--abre',type=float,default=.12); ap.add_argument('--banda',default='Banda Living'); ap.add_argument('--L1',default='8,9',help='sistemas na primeira página (escolhe o melhor da lista)'); ap.add_argument('--nmax',type=int,default=10,help='máximo de sistemas nas outras páginas')
     a=ap.parse_args(); r=ET.parse(a.src).getroot(); nm={p.get('id'):p.findtext('part-name') for p in r.iter('score-part')}; os.makedirs(a.dst,exist_ok=True)
     for i,p in enumerate(r.findall('part')):
         if a.partes and str(i) not in a.partes.split(','): continue
         inst=nm[p.get('id')]; f=f'{a.dst}/{a.arquivo or a.titulo} - {inst}.pdf'; print(f)
-        for l in fazer(p,a.titulo,inst,f,a.S,a.subtitulo,a.abre,a.banda): print('   ',*l)
+        for l in fazer(p,a.titulo,inst,f,a.S,a.subtitulo,a.abre,a.banda,[int(x) for x in a.L1.split(',')],a.nmax): print('   ',*l)

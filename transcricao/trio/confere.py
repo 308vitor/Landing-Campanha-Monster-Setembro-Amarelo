@@ -4,15 +4,16 @@ import sys,re,collections,pdfplumber
 import xml.etree.ElementTree as ET
 src,pasta,tit=sys.argv[1:4]; r=ET.parse(src).getroot(); nm={p.get('id'):p.findtext('part-name') for p in r.iter('score-part')}
 ST='CDEFGAB'; RT={0xE4E3:'whole',0xE4E4:'half',0xE4E5:'quarter',0xE4E6:'eighth',0xE4E7:'16th'}; HD={0xE0A2,0xE0A3,0xE0A4}; AC={0xE262:'sharp',0xE260:'flat',0xE261:'natural',0xE263:'double-sharp',0xE264:'flat-flat'}
-MK={0xE4A2:'stac',0xE4A3:'stac',0xE4A0:'acc',0xE4A1:'acc',0xE4A4:'ten',0xE4A5:'ten',0xE4C0:'ferm',0xE5D4:'doit',0xE5D7:'fall',0xE047:'segno',0xE048:'coda',0xE536:'sf',0xE539:'sfz'}
+MK={0xE4A2:'stac',0xE4A3:'stac',0xE4A0:'acc',0xE4A1:'acc',0xE4A4:'ten',0xE4A5:'ten',0xE4C0:'ferm',0xE5D4:'doit',0xE5D7:'fall',0xE5D9:'fall',0xE4AC:'marc',0xE4AD:'marc',0xE566:'trin',0xE047:'segno',0xE048:'coda',0xE536:'sf',0xE539:'sfz'}
 KS={'sharp':[8,5,9,6,3,7,4],'flat':[4,7,3,6,2,5,1]}; bad=0
 for part in r.findall('part'):
     inst=nm[part.get('id')]; clef=part.findtext('measure/attributes/clef/sign'); base=30 if clef=='G' else 18; key0=int(part.findtext('measure/attributes/key/fifths'))
-    X=[]; Z=[]; AP=[]; AL=[]; kc={}; lig=0
+    X=[]; Z=[]; AP=[]; AL=[]; kc={}; lig=0; EX=[]; ab=False       # EX[i]: há ligadura de expressão aberta ao entrar no compasso i
     for mi,m in enumerate(part.findall('measure')):
-        cur=[]; z=collections.Counter(); Z.append(z)
+        cur=[]; z=collections.Counter(); Z.append(z); EX.append(ab)
+        for e in m.iter('slur'): ab=e.get('type')=='start'
         if mi and m.find('attributes/key') is not None: kc[mi]=int(m.findtext('attributes/key/fifths'))
-        for q,t in(('staccato','stac'),('accent','acc'),('tenuto','ten'),('fermata','ferm'),('doit','doit'),('falloff','fall'),('segno','segno'),('coda','coda'),('sf','sf'),('sfz','sfz')): z[t]=sum(1 for _ in m.iter(q))
+        for q,t in(('staccato','stac'),('accent','acc'),('tenuto','ten'),('fermata','ferm'),('doit','doit'),('falloff','fall'),('segno','segno'),('coda','coda'),('sf','sf'),('sfz','sfz'),('strong-accent','marc'),('trill-mark','trin')): z[t]=sum(1 for _ in m.iter(q))
         z['pontos']=sum(len(e.findall('dot')) for e in m.findall('note')); z['rit']=sum(1 for _ in m.iter('repeat')); z['casa']=sum(1 for e in m.iter('ending') if e.get('type')=='start')
         z['quialt']=sum(1 for e in m.iter('tuplet') if e.get('type')=='start'); z['caixa']=sum(1 for _ in m.iter('rehearsal'))
         lig+=sum(1 for e in m.iter('tie') if e.get('type')=='start')+sum(1 for e in m.iter('slur') if e.get('type')=='start')
@@ -45,7 +46,7 @@ for part in r.findall('part'):
                 if got!=ref: print('ARMADURA',inst,got,ref); bad+=1
                 num=''.join(q['text'] for q in sorted([q for q in pg.chars if q['x0']<x0+S and top-1.4*S<H-q['matrix'][5]<top-.5*S and q['text'].isdigit()],key=lambda q:q['x0']))
                 if len(P): nums.append((int(num or 0),len(P)+1-(part.find('measure').get('implicit')=='yes')))
-                txt=[q for q in pg.chars if ord(q['text'][0])<0xE000]; ini=len(P); sobra=[]
+                txt=[q for q in pg.chars if ord(q['text'][0])<0xE000]; ini=len(P); sobra=[]; cortes+=bool(ini and EX[ini])
                 if ini and any(h[0]=='n' for h in X[ini][:1]) and any(e.get('type')=='stop' for e in part.findall('measure')[ini].find('note').iter('tie')): cortes+=sum(1 for e in part.findall('measure')[ini].findall('note')[:len(X[ini][0][1])] for t in e.findall('tie') if t.get('type')=='stop')
                 cy=[q[2]+(-S/4 if clef=='G' else S/4) for q in clefs]; perto=lambda y:min(range(len(cy)),key=lambda i:abs(cy[i]-y))==ci   # sinal pertence à pauta mais próxima
                 def marcas(a,b):

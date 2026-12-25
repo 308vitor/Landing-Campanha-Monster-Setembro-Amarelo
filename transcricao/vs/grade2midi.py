@@ -186,6 +186,8 @@ def converter(caminho, bpm=None, contagem=False, click=True, metais=True, padrao
     pre = []
     if contagem and not regencia:
         b = est[0].cheio; pre = [b] * (2 if b < 3 else 1)
+    quebra = est[0].cheio - est[0].tam if partes[0][0].imp and est[0].tam.denominator != 1 else F(0)   # anacruse com meio tempo: o click segue o compasso, não a nota
+    if quebra and pre: pre.append(quebra)
     info.pre = sum(pre, F(0))
     ini, t = [], info.pre                                    # início de cada compasso tocado
     for i in seq: ini.append(t); t += est[i].tam
@@ -216,16 +218,17 @@ def converter(caminho, bpm=None, contagem=False, click=True, metais=True, padrao
             if not any(a <= F(x[0], PPQ) < b and x[2][:2] == b'\xff\x51' for x in cond): tempo(a, bb / 1.9, 2); tempo(b, bb, 0)
     if click:
         ev = [(0, 0, meta(3, b'Click'))]
-        def bate(x0, tam, ts, forte=True):
-            u = F(4, ts[1]) * (3 if ts[1] == 8 else 1); q = F(0)
+        def bate(x0, tam, ts, fase=F(0)):                     # fase: quanto do compasso já passou quando ele começa quebrado
+            u = F(4, ts[1]) * (3 if ts[1] == 8 else 1)
             if ts == (2, 2): u = F(1)
+            q = -fase % u
             while q < tam:
-                n = 76 if q == 0 else 77
-                ev.extend([(tk(x0 + q), 1, bytes([0x99, n, 120 if q == 0 else 96])), (tk(x0 + q) + 60, 0, bytes([0x89, n, 0]))]); q += u
+                um = q + fase == 0; n = 76 if um else 77
+                ev.extend([(tk(x0 + q), 1, bytes([0x99, n, 120 if um else 96])), (tk(x0 + q) + 60, 0, bytes([0x89, n, 0]))]); q += u
         x = F(0)
         for b in pre: bate(x, b, est[0].ts); x += b
         for k, i in enumerate(seq):
-            bate(ini[k], est[i].tam, est[i].ts)
+            bate(ini[k], est[i].tam, est[i].ts, quebra if k == 0 else F(0))
             for q in est[i].conta: ev.extend([(tk(ini[k] + q), 1, bytes([0x99, 37, 118])), (tk(ini[k] + q) + 60, 0, bytes([0x89, 37, 0]))])
         trs.append(ev)
     dados = [trilha(cond)] + [trilha(t) for t in trs]

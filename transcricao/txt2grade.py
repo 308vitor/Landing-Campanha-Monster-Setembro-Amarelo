@@ -12,6 +12,7 @@ Cabeçalho (linhas "chave: valor" antes da primeira parte):
     pickup: 1                   (opcional) 1º compasso incompleto (anacruse) sem renumerar
     start: 0                    (opcional) numeração começa em 0 (compasso 0 = intro/anacruse)
     composer: Banda Living
+    arranger: Fulano            (opcional) arranjador
     time: 4/4                   (fórmula inicial)
     beams: half                 (opcional) colcheias ligadas por meio compasso no 4/4, como o Notion
 
@@ -33,8 +34,8 @@ Notas:  <altura><oitava>/<dur>[pontos][mods]
     g:f#5/16 = nota de apojatura (grace)
 Modificadores (sufixo da nota): >  acento  '  staccato  _ tenuto  ^ marcato
     ~ ligadura (tie) para a próxima   ( início de ligadura de expressão   ) fim
-    F fermata   X cabeça em x   S scoop   D falloff   O doit   L glissando até a próxima nota
-    M mordente   W mordente superior   T trinado
+    F fermata   X cabeça em x   S scoop   D falloff (DD queda longa)   O doit   L glissando até a próxima nota
+    M mordente   W mordente superior   T trinado (numa nota ligada, a linha ondulada vai até a última)
     =txt  letra/lyric (ex: =1)
 Quiálteras: {3 d5/8 e5 f5}  (3 no tempo de 2),  {5:4 ...}, {6:4 ...}
 Diretivas (tokens soltos no compasso, valem na posição em que aparecem):
@@ -255,7 +256,7 @@ def build_part(p, head):
                 elif ch == 'F': md['fermata'] = True
                 elif ch == 'X': md['X'] = True
                 elif ch == 'S': md['scoop'] = True
-                elif ch == 'D': md['falloff'] = True
+                elif ch == 'D': md['falloff'] = 'long' if md.get('falloff') else True
                 elif ch == 'O': md['doit'] = True
                 elif ch == 'L': md['gliss'] = True
                 elif ch == 'M': md['mordent'] = True
@@ -374,6 +375,7 @@ def emit(head, parts, built):
     w('<score-partwise version="3.0">')
     w(f'  <work><work-title>{escape(title)} - Grade</work-title></work>')
     w(f'  <identification><creator type="composer">{escape(head.get("composer", "Banda Living"))}</creator>'
+      + (f'<creator type="arranger">{escape(head["arranger"])}</creator>' if head.get('arranger') else '') +
       '<encoding><software>txt2grade</software></encoding></identification>')
     w('  <defaults><scaling><millimeters>5.6444</millimeters><tenths>40</tenths></scaling>'
       '<page-layout><page-height>2104</page-height><page-width>1488</page-width>'
@@ -382,7 +384,7 @@ def emit(head, parts, built):
     w('  <part-list>')
     # Notion reconhece o instrumento pelo instrument-sound (como nos próprios exports dele);
     # sem midi-program, para não trocar o nome por "Sax Tenor en Bb".
-    sounds = {'sax': 'Sax tenor (Jazz)', 'trompete': 'Trompete', 'trombone': 'Trombone'}
+    sounds = {'sax alto': 'Sax alto (orq.)', 'sax': 'Sax tenor (Jazz)', 'trompete': 'Trompete', 'trombone': 'Trombone', 'flauta': 'Flauta'}
     for i, p in enumerate(parts, 1):
         snd = next((v for k, v in sounds.items() if k in p.name.lower()), p.name)
         w(f'    <score-part id="P{i}"><part-name>{escape(p.name)}</part-name>'
@@ -507,11 +509,13 @@ def emit(head, parts, built):
                             for k, tag in (('accent', 'accent'), ('staccato', 'staccato'), ('tenuto', 'tenuto'),
                                            ('strong', 'strong-accent type="up"'), ('scoop', 'scoop'), ('falloff', 'falloff'), ('doit', 'doit')):
                                 if ev.mods.get(k):
-                                    arts.append(f'<{tag}/>')
+                                    arts.append(f'<{tag}/>' if ev.mods[k] != 'long' else f'<{tag} line-length="long"/>')
                         if arts:
                             nots.append('<articulations>' + ''.join(arts) + '</articulations>')
                         if ci == 0:
                             orn = [f'<{t}/>' for k, t in (('mordent', 'mordent'), ('invmordent', 'inverted-mordent'), ('trill', 'trill-mark')) if ev.mods.get(k)]
+                            if ev.mods.get('trill') and ev.mods.get('tie'): orn.append('<wavy-line type="start" number="1"/>')
+                            if getattr(ev, 'trill_fim', False): orn.append('<wavy-line type="stop" number="1"/>')
                             if orn:
                                 nots.append('<ornaments>' + ''.join(orn) + '</ornaments>')
                         if nots:
@@ -548,6 +552,8 @@ def mark_ties(ms):
                     ev.tied_from = True
                 if prev is not None and prev.mods.get('gliss'):
                     ev.gliss_to = True
+                ev.trina = bool(ev.mods.get('trill')) or bool(prev is not None and prev.mods.get('tie') and getattr(prev, 'trina', False))
+                if ev.trina and not ev.mods.get('trill') and not ev.mods.get('tie'): ev.trill_fim = True
                 prevs[v] = ev
 
 
