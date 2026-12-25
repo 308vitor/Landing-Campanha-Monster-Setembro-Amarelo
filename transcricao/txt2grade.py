@@ -470,10 +470,10 @@ def emit(head, parts, built):
                             s += f'<pitch><step>{st}</step>' + (f'<alter>{al}</alter>' if al else '') + f'<octave>{oc}</octave></pitch>'
                         if not ev.grace:
                             s += f'<duration>{int(ev.dur * divs)}</duration>'
+                        if pt is not None and getattr(ev, 'tied_from', False):      # nota no meio: fecha a ligadura antes de abrir a próxima
+                            s += '<tie type="stop"/>'
                         if pt is not None and ev.mods.get('tie'):
                             s += '<tie type="start"/>'
-                        if pt is not None and getattr(ev, 'tied_from', False):
-                            s += '<tie type="stop"/>'
                         s += f'<voice>{getattr(ev, "voice", 1)}</voice><type>{ev.typ}</type>' + '<dot/>' * ev.dots
                         if pt is not None and pt[3]:
                             s += f'<accidental>{pt[3]}</accidental>'
@@ -487,10 +487,10 @@ def emit(head, parts, built):
                             for L, v in sorted(ev.beams.items()):
                                 s += f'<beam number="{L}">{v}</beam>'
                         nots, arts, orn = [], [], []
-                        if pt is not None and ev.mods.get('tie'):
-                            nots.append('<tied type="start"/>')
                         if pt is not None and getattr(ev, 'tied_from', False):
                             nots.append('<tied type="stop"/>')
+                        if pt is not None and ev.mods.get('tie'):
+                            nots.append('<tied type="start"/>')
                         if ci == 0:
                             for _ in range(ev.mods.get('slur_stop', 0)):
                                 nots.append('<slur type="stop" number="1"/>')
@@ -500,10 +500,10 @@ def emit(head, parts, built):
                                 nots.append('<tuplet type="start" bracket="%s"/>' % ('yes' if ev.typ in ('quarter', 'half') else 'no'))
                             if getattr(ev, 'tup_stop', False):
                                 nots.append('<tuplet type="stop"/>')
-                            if ev.mods.get('gliss'):
-                                nots.append('<glissando type="start" line-type="solid"/>')
                             if getattr(ev, 'gliss_to', False):
                                 nots.append('<glissando type="stop" line-type="solid"/>')
+                            if ev.mods.get('gliss'):
+                                nots.append('<glissando type="start" line-type="solid"/>')
                             if ev.mods.get('fermata'):
                                 nots.append('<fermata type="upright"/>')
                             for k, tag in (('accent', 'accent'), ('staccato', 'staccato'), ('tenuto', 'tenuto'),
