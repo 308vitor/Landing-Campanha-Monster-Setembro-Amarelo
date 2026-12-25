@@ -157,6 +157,13 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Virada de página: no piano, acorde parado também serve (o pedal segura e uma mão vira). Na bateria quase não há pausa: melhor menos páginas, com a quebra em fim de seção.
 - Conferir com `trio/confere_banda.py arquivo.musicxml arquivo.pdf`: relê cabeças, acidentes, pausas, pontos, barras, hastes, ligaduras de ponta a ponta,
   articulações, dinâmica, cifras e o alinhamento entre as pautas. Vale para parte e para grade. O `confere.py` continua servindo para uma voz só.
+- Leitura: separar os instrumentos, ler as notas com dois leitores e só aceitar o que os dois confirmam ou o que aparece no espectro.
+  Repetição de acorde fraca e notas a um semitom uma da outra são o que os leitores mais perdem.
+- Baixo: comparar pelos harmônicos; no grave a distância entre semitons é menor que a resolução da análise. Glissando e queda se veem na curva de afinação.
+- Bateria: bumbo e caixa pela força do ataque; nota-fantasma é a caixa bem mais fraca entre os golpes; aberto ou fechado sai do tempo que o chimbal soa.
+- Cifra: sair do que o piano e o baixo tocam juntos. No solo a harmonia muda; não copiar a da estrofe.
+- Áudio: `vs/base.py grade.musicxml pasta` toca a base com o fluidsynth, um arquivo por timbre. Serve também de prova: tocar o XML e comparar com a gravação,
+  compasso por compasso, nota e ataque (se um semitom para o lado combina mais, algo está errado na escrita ou no áudio).
 
 ### Voz (melodia cantada)
 - Medir o canto na voz isolada com dois rastreadores de altura diferentes (pYIN e CREPE). Só vale a nota em que os dois concordam; onde discordam, olhar o espectro ampliado.
@@ -166,13 +173,14 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Voz masculina: clave de sol, `transpose=0,0,-1` (soa uma oitava abaixo). Parte com nome que começa com "Voz" leva a dinâmica em cima da pauta, porque embaixo vai a letra.
 - A letra não vai no arquivo (direito autoral): quem tem a letra digita no Notion. Deixar espaço embaixo das pautas: `partpdf.py ... --S 16.5 --abre 1.4 --abre_fim 1.6`.
 - Na grade a voz fica em cima de tudo: `gradepdf.py ... --S 9.5 --grupos 1,2,5,1,2,1,1` (13 pautas, dois sistemas por página).
-- Leitura: separar os instrumentos, ler as notas com dois leitores e só aceitar o que os dois confirmam ou o que aparece no espectro.
-  Repetição de acorde fraca e notas a um semitom uma da outra são o que os leitores mais perdem.
-- Baixo: comparar pelos harmônicos; no grave a distância entre semitons é menor que a resolução da análise. Glissando e queda se veem na curva de afinação.
-- Bateria: bumbo e caixa pela força do ataque; nota-fantasma é a caixa bem mais fraca entre os golpes; aberto ou fechado sai do tempo que o chimbal soa.
-- Cifra: sair do que o piano e o baixo tocam juntos. No solo a harmonia muda; não copiar a da estrofe.
-- Áudio: `vs/base.py grade.musicxml pasta` toca a base com o fluidsynth, um arquivo por timbre. Serve também de prova: tocar o XML e comparar com a gravação,
-  compasso por compasso, nota e ataque (se um semitom para o lado combina mais, algo está errado na escrita ou no áudio).
+- Voz cantando no áudio: `vs/voz.py partitura.musicxml saida.wav --tomadas PASTA --inicio SEGUNDOS --canal`. Canta a pauta "Voz" em "na", com altura, sílaba, dinâmica, nota falada e queda lidas só do MusicXML.
+  - Cantor: [VocalSet](https://zenodo.org/records/1193957), de Wilkins, Seetharaman, Wahl e Pardo, CC BY 4.0, cantor m10 (três tomadas; os nomes estão no começo do script). O crédito vai no comentário do MP3.
+  - Nunca usar a voz da gravação original nem imitar o cantor dela. A faixa separada serve só para medir volume e equilíbrio por faixa de frequência.
+  - A voz não fica no repositório. O registro dele vai até sol4; acima disso é o fá4 esticado, e soa menos natural. Linha de cantora pede outro cantor do banco.
+  - Só ciclos que parecem com os vizinhos, em trechos seguidos: pular um ciclo ruim no meio da nota deixa uma emenda audível. A respiração de verdade antes das frases ajuda muito.
+  - O script ouve o que cantou e compara com a partitura, com um semitom acima e abaixo de controle. Ver também o espectro das notas longas.
+  - Refrão dobrado: outra tomada com `--semente 2 --param atraso=.016`, uns 9 dB abaixo e para um lado.
+  - Volume: medir, trecho por trecho, voz menos banda na gravação e repetir a diferença na demonstração.
 
 ### Só a grade em PDF, exportada do MuseScore
 - O PDF é vetorial: cada nota, pausa, acidente e articulação é um símbolo de fonte com posição exata. Ler com `pdfplumber` e escrever só o ritmo à mão.
