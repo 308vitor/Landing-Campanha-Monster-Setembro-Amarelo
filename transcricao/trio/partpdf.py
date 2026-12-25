@@ -137,6 +137,7 @@ def folga(e,n):
     return a
 def larg(b,S):
     """(fixo, elástico) em S"""
+    if b.F: return b.F                             # na grade a largura vem pronta, igual em todas as pautas
     fim=.4 if b.right=='repeat' else 0
     if b.kind=='N':
         fx=.6+(.28 if any(h.acc for h in b.ev[0].heads) else 0)+(apow(b.ev[0]) if b.ev[0].apo else 0)+fim; el=0
@@ -251,8 +252,8 @@ FLAG={.5:1,.75:1,.25:2,.375:2,.125:3}
 def armadura(s,key,x,clef):
     ks=[k-(0 if clef=='G' else 2) for k in (SHARPK if key>0 else FLATK)[:abs(key)]]; q='#' if key>0 else 'b'
     for j,k in enumerate(ks): s.g(q,x+j*KSP[q]*s.S,s.Y(k),s.S)
-def sistema(s,B,key,clef,tm,first,last,prox=None):
-    S=s.S; Y=s.Y; tot=(X1-X0)/S; rs0=B[0].left=='repeat'; hx,hend=cabeca(key,first,rs0,B[0].tm)
+def sistema(s,B,key,clef,tm,first,last,prox=None,cab=None):
+    S=s.S; Y=s.Y; tot=(X1-X0)/S; rs0=B[0].left=='repeat'; hx,hend=cab or cabeca(key,first,rs0,B[0].tm)
     for i in range(5): s.l(X0,Y(2*i),X1,Y(2*i),.0156*S,False)
     s.g('&' if clef=='G' else '?',X0+.188*S,Y(2 if clef=='G' else 6),S)
     if key: armadura(s,key,X0+1.276*S,clef)
@@ -306,6 +307,8 @@ def notas(s,b,f):
     for j,e in enumerate(ev):
         e.x=x; w=WD.get(round(e.d,6)) or WD.get(e.d) or 1
         x+=w*U*f*S+(folga(e,ev[j+1])*S if j+1<len(ev) else 0)
+    if b.col:                                      # grade: a mesma coluna para o mesmo tempo em todas as pautas
+        for e in ev: e.x=b.xl+(b.col[e.on][0]+b.col[e.on][1]*f)*S
     groups=[]; cur=None
     for e in ev:
         if e.rest:
@@ -520,6 +523,7 @@ def sinais(s,B,ultimo):
             elif dir_: x=b.xr-w
             elif b.sinal and on==0: x=b.xb+(1.2 if b.sinal=='segno' else 3.2)*S
             elif on and b.kind=='N': x=xem(b.i,on)-.1*S                    # no meio do compasso: em cima da nota
+            if b.col and not below: x=min(x,b.xr-w-.15*S)  # grade: não cruza a barra
             x=min(x,X1-w-.05*S); y=(s.top-.3*S) if not below else s.bot+.75*S
             for _ in range(300):
                 if not bate(s,x-.8,x+w+.8,y-.72*z-(.1 if not below else .12)*S,y+(.08*z+.1*S if not below else .1*z)): break

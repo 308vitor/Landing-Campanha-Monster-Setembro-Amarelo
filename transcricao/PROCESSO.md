@@ -119,6 +119,9 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 ### Solo de sopro tirado de gravação
 - Nas folhas de solo não vai mais "Banda Living": `partpdf.py ... --banda ""`.
 - Anacruse: `<measure number="0" implicit="yes">`; o PDF e o `confere.py` contam o 1 a partir do primeiro compasso inteiro.
+- Grade em PDF: `trio/gradepdf.py "Música - Grade.musicxml" "Título" "Música - Grade.pdf" --S 17` (trio) ou `--S 13.5 --grupos 2,5` (7 pautas:
+  colchete das flautas e dos metais). Fica na escrita de cada instrumento ("Grade transposta"). Confere com `trio/confere.py ... --grade`,
+  que relê pauta por pauta; ver também todas as páginas em imagem.
 - Separar o sopro com dois separadores diferentes, ler as notas nas duas saídas e conferir cada altura com uma medição direta de frequência (pYIN). Só entra nota confirmada.
 - Notas a olhar uma a uma no espectro: superagudos (os detectores perdem acima do Fá♯ agudo), notas fantasma e curvas de afinação (parecem três notas e são uma).
 - O que aparece só num dos separadores pode ser vazamento do piano: comparar com a faixa do piano antes de escrever.

@@ -2,11 +2,23 @@
 ritornelos, casas, segno/coda, dinâmica e ligaduras. Uso: confere.py grade.musicxml pasta "Título" """
 import sys,re,collections,pdfplumber
 import xml.etree.ElementTree as ET
-src,pasta,tit=sys.argv[1:4]; r=ET.parse(src).getroot(); nm={p.get('id'):p.findtext('part-name') for p in r.iter('score-part')}
+src,pasta,tit=sys.argv[1:4]; GRADE='--grade' in sys.argv; r=ET.parse(src).getroot(); nm={p.get('id'):p.findtext('part-name') for p in r.iter('score-part')}
 ST='CDEFGAB'; RT={0xE4E3:'whole',0xE4E4:'half',0xE4E5:'quarter',0xE4E6:'eighth',0xE4E7:'16th'}; HD={0xE0A2,0xE0A3,0xE0A4}; AC={0xE262:'sharp',0xE260:'flat',0xE261:'natural',0xE263:'double-sharp',0xE264:'flat-flat'}
 MK={0xE4A2:'stac',0xE4A3:'stac',0xE4A0:'acc',0xE4A1:'acc',0xE4A4:'ten',0xE4A5:'ten',0xE4C0:'ferm',0xE5D4:'doit',0xE5D7:'fall',0xE5D9:'fall',0xE4AC:'marc',0xE4AD:'marc',0xE566:'trin',0xE047:'segno',0xE048:'coda',0xE536:'sf',0xE539:'sfz'}
+def paginas(d,idx,np):
+    """páginas do PDF; na grade (--grade), só as pautas da parte idx, ampliadas para a pauta das partes (22)"""
+    if not GRADE: yield from d.pages; return
+    from types import SimpleNamespace as NS
+    for pg in d.pages:
+        H=float(pg.height); cl=sorted([c for c in pg.chars if ord(c['text'][0]) in(0xE050,0xE062)],key=lambda c:H-c['matrix'][5]); assert len(cl)%np==0
+        L=sorted(round(l['top'],2) for l in pg.lines if l['x1']-l['x0']>400); assert len(L)==5*len(cl),(len(L),len(cl)); T=[(L[i],L[i+4]) for i in range(0,len(L),5)]; S=T[0][1]-T[0][0]; k=22/S
+        dele=lambda a,b:min(range(len(T)),key=lambda i:max(T[i][0]-b,a-T[i][1],0))%np==idx      # pauta mais próxima
+        def z(o,**m): o=dict(o); o.update({q:o[q]*k for q in('x0','x1','top','bottom','width','height','size','linewidth') if isinstance(o.get(q),(int,float))}); o.update(m); return o
+        ch=[z(c,matrix=(*c['matrix'][:4],c['matrix'][4]*k,c['matrix'][5]*k)) for c in pg.chars if dele(H-c['matrix'][5],H-c['matrix'][5])]
+        yield NS(height=H*k,chars=ch,lines=[z(l) for l in pg.lines if dele(l['top'],l['bottom'])],curves=[z(c) for c in pg.curves if dele(c['top'],c['bottom'])])
+ARC=[0,0]; NP=len(nm)
 KS={'sharp':[8,5,9,6,3,7,4],'flat':[4,7,3,6,2,5,1]}; bad=0
-for part in r.findall('part'):
+for idx,part in enumerate(r.findall('part')):
     inst=nm[part.get('id')]; clef=part.findtext('measure/attributes/clef/sign'); base=30 if clef=='G' else 18; key0=int(part.findtext('measure/attributes/key/fifths'))
     X=[]; Z=[]; AP=[]; AL=[]; kc={}; lig=0; EX=[]; ab=False       # EX[i]: há ligadura de expressão aberta ao entrar no compasso i
     for mi,m in enumerate(part.findall('measure')):
@@ -26,8 +38,8 @@ for part in r.findall('part'):
             else: cur.append(('n',[h]))
         X.append([(k,sorted(v,key=lambda h:h[0])) if k=='n' else (k,v) for k,v in cur])
     P=[]; nums=[]; Q=[]; arcos=0; cortes=0; cortesia=[]
-    with pdfplumber.open(f'{pasta}/{tit} - {inst}.pdf') as d:
-        for pg in d.pages:
+    with pdfplumber.open(f"{pasta}/{tit} - {'Grade' if GRADE else inst}.pdf") as d:
+        for pg in paginas(d,idx,NP):
             H=float(pg.height); C=[(ord(c['text']),c['matrix'][4],H-c['matrix'][5],c) for c in pg.chars if 0xE000<=ord(c['text'][0])<0xF000]
             clefs=sorted([c for c in C if c[0] in(0xE050,0xE062)],key=lambda c:c[2]); assert all((c[0]==0xE050)==(clef=='G') for c in clefs)
             L=[l for l in pg.lines]; cir=[c for c in pg.curves if c['fill'] and 1.5<c['width']<3.2 and abs(c['width']-c['height'])<.1]
@@ -45,7 +57,7 @@ for part in r.findall('part'):
                 got=[round((bot-z[2])/hs) for z in sorted(hdr,key=lambda z:z[1])]; ref=[k-(0 if clef=='G' else 2) for k in KS['sharp' if key>0 else 'flat'][:abs(key)]]
                 if got!=ref: print('ARMADURA',inst,got,ref); bad+=1
                 num=''.join(q['text'] for q in sorted([q for q in pg.chars if q['x0']<x0+S and top-1.4*S<H-q['matrix'][5]<top-.5*S and q['text'].isdigit()],key=lambda q:q['x0']))
-                if len(P): nums.append((int(num or 0),len(P)+1-(part.find('measure').get('implicit')=='yes')))
+                if len(P) and not(GRADE and idx): nums.append((int(num or 0),len(P)+1-(part.find('measure').get('implicit')=='yes')))
                 txt=[q for q in pg.chars if ord(q['text'][0])<0xE000]; ini=len(P); sobra=[]; cortes+=bool(ini and EX[ini])
                 if ini and any(h[0]=='n' for h in X[ini][:1]) and any(e.get('type')=='stop' for e in part.findall('measure')[ini].find('note').iter('tie')): cortes+=sum(1 for e in part.findall('measure')[ini].findall('note')[:len(X[ini][0][1])] for t in e.findall('tie') if t.get('type')=='stop')
                 cy=[q[2]+(-S/4 if clef=='G' else S/4) for q in clefs]; perto=lambda y:min(range(len(cy)),key=lambda i:abs(cy[i]-y))==ci   # sinal pertence à pauta mais próxima
@@ -90,7 +102,8 @@ for part in r.findall('part'):
         for m in Z[i:i+n]: w+=collections.Counter({k:v for k,v in m.items() if k not in('rit','casa','quialt','caixa')})
         # cada nota de um acorde tem ponto; a articulação é uma por acorde
         if +w!=+z: print('sinais',inst,i+1,'PDF',dict(+z),'XML',dict(+w)); bad+=1
-    if arcos!=lig+cortes: print('ligaduras',inst,arcos,lig,cortes); bad+=1
+    if GRADE: ARC[0]+=arcos; ARC[1]+=lig+cortes; print(f'{inst}: sinais conferidos')      # entre duas pautas não dá para saber de quem é o arco: confere a soma
+    elif arcos!=lig+cortes: print('ligaduras',inst,arcos,lig,cortes); bad+=1
     else: print(f'{inst}: {lig} ligaduras e todos os sinais conferidos')
     ea=[i+1 for i,a in AL if a!=AP[i]]; bad+=len(ea)
     if any(AP): print(f'{inst}: {sum(map(len,AP))} apojaturas; diferentes: {ea}')
@@ -98,4 +111,5 @@ for part in r.findall('part'):
     e=[i+1 for i,(a,b) in enumerate(zip(P,Y)) if a!=b and [(k,sorted(v,key=lambda h:h[0])) if k=='n' else (k,v) for k,v in a]!=b]
     print(f'{inst}: PDF {len(P)} compassos, XML {len(Y)}; notas {sum(len(v) for m in Y for k,v in m if k=="n")}; diferentes: {e}; números de compasso ok: {all(a==b for a,b in nums)} ({len(nums)})'); bad+=len(e)+(len(P)!=len(Y))+sum(a!=b for a,b in nums)
     for i in e[:3]: print('   ',i,P[i-1],Y[i-1])
+if GRADE: print('ligaduras na grade:',ARC[0],'esperadas:',ARC[1]); bad+=ARC[0]!=ARC[1]
 sys.exit(bad>0)
