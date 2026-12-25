@@ -3,41 +3,11 @@ Uso: gradepdf.py grade.musicxml "Título" saida.pdf [--subtitulo "..."] [--S 13.
 As pautas ficam na escrita de cada instrumento. Trechos em que todos descansam viram uma pausa longa só."""
 import argparse,math,xml.etree.ElementTree as ET
 import partpdf as P
-from partpdf import O,tw,chars,TIMES,LL,DBL,TQ,WD,U
-ABREV={'Flauta':'Fl.','Trompete':'Tpt.','Sax Alto':'S. Alto','Sax Tenor':'S. Ten.','Trombone':'Tbn.'}
+from partpdf import O,tw,chars,TIMES,LL,DBL,TQ
+DIN={'sf','ß','F','P','f','p','ƒ','Í','pp','<'}
+ABREV={'Flauta':'Fl.','Trompete':'Tpt.','Sax Alto':'S. Alto','Sax Tenor':'S. Ten.','Trombone':'Tbn.','Guitarra':'Guit.','Piano':'Pno.','Baixo':'Bx.','Bateria':'Bat.'}
 def abrev(n):
     b,_,d=n.rpartition(' '); return f'{ABREV.get(b,b)} {d}' if d.isdigit() else ABREV.get(n,n)
-def colunas(bs):
-    """largura comum do compasso e a coluna de cada tempo: b.F e b.col em todas as pautas"""
-    N=[b for b in bs if b.kind=='N']
-    if not N:
-        for b in bs: b.F=(0,4.3 if b.kind=='H' else 2.2)
-        return
-    T=sorted({e.on for b in N for e in b.ev}|{max(b.ev[-1].on+b.ev[-1].d for b in N)}); el=[.62*U if len(T)>2 else 0]*(len(T)-1); fx=[0]*(len(T)-1); ix={t:i for i,t in enumerate(T)}
-    ini=.6+max((.28 if any(h.acc for h in b.ev[0].heads) else 0)+(P.apow(b.ev[0]) if b.ev[0].apo else 0) for b in N)
-    for b in N:
-        for j,e in enumerate(b.ev):
-            n=b.ev[j+1] if j+1<len(b.ev) else None; w=(WD.get(round(e.d,6)) or WD.get(e.d) or 1)*U; i1=ix[n.on] if n else len(T)-1
-            for i in range(ix[e.on],i1): el[i]=max(el[i],w*(T[i+1]-T[i])/e.d)
-            fx[i1-1]=max(fx[i1-1],P.folga(e,n))
-    col={}; a=ini; c=0
-    for i,t in enumerate(T[:-1]): col[t]=(a,c); a+=fx[i]; c+=el[i]
-    txt=max(sum(tw(x,.5)+.3 for _,x,below in b.texts if not below) for b in bs)
-    for b in bs: b.F=(a,max(c+.12,txt-a)); b.col=col
-def blocos(partes):
-    """uma lista de blocos por parte, todas com a mesma divisão"""
-    n=len(partes[0]); B=[[] for _ in partes]
-    for i in range(n):
-        ms=[p[i] for p in partes]; r=[len(m.ev)==1 and m.ev[0].rest and m.ev[0].full for m in ms]; ant=[b[-1] if b else None for b in B]
-        solto=any(m.texts or m.box or m.sinal or m.dyn or m.hair or m.left or m.vs or m.key is not None or m.tm for m in ms)
-        junta=i and all(r) and not solto and all(a.pausa and not a.right and not a.ve for a in ant)
-        for b,m,q in zip(B,ms,r):
-            if junta: a=b[-1]; a.n+=1; a.kind='H'; a.right=m.right; a.ve=m.ve; a.ms.append(m)
-            else: b.append(O({**m,'kind':'R' if q else 'N','n':1,'ms':[m],'pausa':all(r)}))
-    for bs in zip(*B):
-        colunas(bs); kw=max([P.kwid(b.key) for b in bs if b.key is not None] or [0])
-        for b in bs: b.kw=kw if b.key is not None else None
-    return B
 def armaduras(B,keys):
     """armadura de cada pauta em cada bloco"""
     ks=[]; k=list(keys)
@@ -63,30 +33,33 @@ def quebra(B,keys,S,X0s):
     while q[-1]: q.append(D[q[-1]][1])
     q=q[::-1]; return list(zip(q,q[1:]))
 def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',banda='',titulo2=None):
-    nomes=[p.findtext('part-name') for p in r.iter('score-part')]; L=[P.ler(p) for p in r.findall('part')]; np=len(L); ana=r.find('part/measure').get('implicit')=='yes'; log=[]
+    nomes=[]; L=[]; pares=set()                     # pares: pauta de cima de cada parte com duas pautas
+    for q,p in zip(r.iter('score-part'),r.findall('part')):
+        if p.findtext('.//staves')=='2': pares.add(len(L)); L+=[P.ler(p,1),P.ler(p,2)]; nomes+=[q.findtext('part-name'),'']
+        else: L.append(P.ler(p)); nomes.append(q.findtext('part-name'))
+    for l in L: P.lados(l[0],l[1])
+    np=len(L); ana=r.find('part/measure').get('implicit')=='yes'; log=[]
     for ms,*_ in L[1:]:                             # nome da seção e andamento só na pauta de cima
         for m in ms: m.box=m.bpm=None
     grupos=grupos or [np]; assert sum(grupos)==np; dono=[g for g,q in enumerate(grupos) for _ in range(q)]
-    B=blocos([l[0] for l in L]); keys=[l[2] for l in L]; ks=armaduras(B,keys)
+    B=P.juntos([l[0] for l in L],S); keys=[l[2] for l in L]; ks=armaduras(B,keys)
     zn=10.5*S/13.5 if S<15 else 11.5; za=zn*.88; X0s=[17+max(tw(n,zn,TIMES) for n in nomes)+.95*S,17+max(tw(abrev(n),za,TIMES) for n in nomes)+.95*S]; Q=quebra(B,keys,S,X0s); n=len(B[0])
     def desenha(si,tops,hps):
         a,b=Q[si]; P.X0=X0s[si>0]; out=[]; sy=[]; novos=[]; cab=[P.cabeca(k,a==0,B[0][a].left=='repeat',B[0][a].tm) for k in ks[a]]; cab=(max(c[0] for c in cab),max(c[1] for c in cab))
         for i in range(np):
             s=P.Sis(S,tops[i],out,si); s.num=B[0][a].i+1-ana if a and not i else None; s.casa=False; s.hp=hps[i]; bb=B[i][a:b]; prox=B[i][b] if b<n else None
-            P.sistema(s,bb,ks[a][i],L[i][1],L[i][3],a==0,b==n,prox,cab); P.ligaduras(s,bb,prox.ev[0] if prox is not None and prox.kind=='N' else None)
+            P.sistema(s,bb,ks[a][i],L[i][1],L[i][3],a==0,b==n,prox,cab); P.ligaduras(s,bb,prox.ev[0] if prox is not None and prox.kind=='N' else None,prox.ev2[0] if prox is not None and prox.kind=='N' and prox.ev2 else None)
             if s.num: t=str(s.num); s.out+=chars(t,P.X0+.14*S,s.top-.8*S,.6*S); s.ink.append((P.X0+.14*S,P.X0+.14*S+tw(t,.6*S),s.top-1.3*S,s.top-.8*S,'num'))
             P.sinais(s,bb,b==n); novos.append(s.hp); sy.append(s)
-        barras=sorted({(o[1],o[5]) for o in out if o[0]=='l' and o[1]==o[3] and abs(o[2]-sy[0].top)<.01 and abs(o[4]-sy[0].bot)<.01})
-        for u,v,g,h in zip(sy,sy[1:],dono,dono[1:]):   # barras de compasso atravessam o grupo
-            if g==h:
-                for x,w in barras: out.append(('l',x,u.bot,x,v.top,w,si))
+        P.barras(out,sy,[g==h for g,h in zip(dono,dono[1:])],si)      # barras de compasso atravessam o grupo
         out.append(('l',P.X0,sy[0].top,P.X0,sy[-1].bot,.0625*S,si)); k=0
         for q in grupos:
-            if q>1:
+            if q==2 and k in pares: P.chave(out,P.X0-.12*S,sy[k].top,sy[k+1].bot,S,si)
+            elif q>1:
                 y0,y1=sy[k].top-.12*S,sy[k+q-1].bot+.12*S; x=P.X0-.32*S; out.append(('l',x,y0,x,y1,.17*S,si))
                 for y,d in((y0,-1),(y1,1)): out.append(('path',[('m',(x-.085*S,y)),('c',(x+.1*S,y),(x+.28*S,y+d*.06*S),(x+.42*S,y+d*.22*S)),('c',(x+.24*S,y+d*.14*S),(x+.1*S,y+d*.13*S),(x-.085*S,y+d*.13*S)),('h',)],True,False,.1,0,0,si))
             k+=q
-        for i,s in enumerate(sy): t,z=(nomes[i],zn) if a==0 else (abrev(nomes[i]),za); out+=chars(t,P.X0-.75*S-tw(t,z,TIMES),(s.top+s.bot)/2+.33*z,z,TIMES)
+        for i,s in enumerate(sy): t,z=(nomes[i],zn) if a==0 else (abrev(nomes[i]),za); out+=chars(t,P.X0-.75*S-tw(t,z,TIMES),(s.top+(sy[i+1] if i in pares else s).bot)/2+.33*z,z,TIMES)
         return out,sy,novos
     # 1ª passada: distância entre as pautas de cada sistema
     hp=[[] for _ in L]; est=[]; med=[]
@@ -95,6 +68,7 @@ def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',b
         for u,v in zip(sy,sy[1:]):
             need=max([(a[3]-u.top)-(c[2]-v.top)+.22*S for a in u.ink for c in v.ink if min(a[1],c[1])-max(a[0],c[0])>-.15*S] or [0])
             perto=max([v.top-c[2] for c in v.ink if c[4] in('.','-','>','^')]+[a[3]-u.bot for a in u.ink if a[4] in('.','-','>','^')]+[0]); need=max(need,S+2*perto+.1*S); k=len(gaps)      # articulação sempre mais perto da pauta dela
+            if np>7: need=max(need,max([a[3]-u.top for a in u.ink if a[4] in DIN] or [0])+.32*S)      # grade grande: dinâmica não encosta na pauta de baixo
             gaps.append(max((2.25 if dono[k]==dono[k+1] else 2.5)*S,need))
         med.append((max([0]+[sy[0].top-k[2] for k in sy[0].ink]),gaps,max([S]+[k[3]-sy[-1].top for k in sy[-1].ink])))
     alt=[m[0]+sum(m[1])+m[2] for m in med]; SEP=.9*S; topo=lambda p:112 if p==0 else 34; BASE=812; m=len(Q)
@@ -115,7 +89,9 @@ def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',b
         for si in range(i,j):
             y+=med[si][0]; tops=[y]
             for g in med[si][1]: tops.append(tops[-1]+g+un)
-            o,sy,_=desenha(si,tops,est[si]); out+=o
+            if np>7 and si>i:                      # grade grande: dois traços inclinados separam um sistema do outro
+                for q in(0,.42): ym=(fundo+tops[0]-.9*S)/2+q*S; out.append(('poly',[(P.X0-1.5*S,ym+.2*S),(P.X0-.3*S,ym-.35*S),(P.X0-.3*S,ym-.12*S),(P.X0-1.5*S,ym+.43*S)],si))
+            o,sy,_=desenha(si,tops,est[si]); out+=o; fundo=sy[-1].bot
             for u,v in zip(sy,sy[1:]):
                 for a in u.ink:
                     for c in v.ink:

@@ -100,7 +100,7 @@ partes e um PDF por instrumento, no formato da banda. Exemplos completos: `entre
      nome da música na caixa. Também cifras (uma altura só por sistema), apojatura de uma nota,
      sextina, andamento, mudança de fórmula de compasso, marcato, glissando, queda longa e trinado com linha ondulada.
      Crescendo e ligadura que atravessam a quebra de linha saem em duas partes; a ligadura de expressão desvia de hastes,
-     barras e cabeças. Ainda não faz: segunda voz (o programa para e avisa); divisi vai como notas empilhadas.
+     barras e cabeças. Divisi de sopro vai como notas empilhadas; segunda voz e duas pautas: ver "Base".
    - Medley: `--subtitulo "MÚSICA - MÚSICA"` põe a segunda linha do título e `--arquivo "Nome"` muda o nome do arquivo.
    - Duas músicas: `--titulo2 "Segunda música"` põe os dois nomes no mesmo tamanho, um embaixo do outro, como nas folhas da banda.
    - `--S 21` diminui a pauta e `--abre .45` afasta mais as linhas quando sobra página (`--abre_fim .75`: o mesmo, na última página).
@@ -147,6 +147,23 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Frase repetida na música: ler cada vez separada e só depois comparar; as diferenças que sobram são do arranjo.
 - Dinâmica e articulação também são medidas: volume do trecho, força do ataque e quanto a nota soa em relação à figura escrita.
 - Redução para trio: trompete na linha de cima, tenor na melodia do bloco e trombone na segunda voz. Um baixo sozinho no trombone esvazia o acorde.
+
+### Base (piano, guitarra, baixo e bateria) e grade da banda inteira
+- Texto: `clef2=F4` abre a segunda pauta do piano e `&&` separa as mãos; `&` separa duas vozes na mesma pauta; `clef=P` é bateria
+  (`bd sn hh ho hf rd cr t1 t2 t3`); `X` é cabeça em x (nota abafada) e `G` é nota-fantasma, entre parênteses. Guitarra e baixo levam `transpose=0,0,-1`.
+- PDF: `trio/partpdf.py` faz a parte de piano (chave, duas pautas alinhadas), acorde com segunda e acidentes em colunas, ponto por nota,
+  ligadura por nota do acorde e bateria a duas vozes. `trio/gradepdf.py ... --S 11 --grupos 2,5,1,2,1,1` faz a grade completa: 12 pautas, dois sistemas por página.
+- Tamanhos que deram certo em A4: piano `--S 17 --nmax 7`, bateria `--S 18 --nmax 11`, baixo e guitarra `--S 20`.
+- Virada de página: no piano, acorde parado também serve (o pedal segura e uma mão vira). Na bateria quase não há pausa: melhor menos páginas, com a quebra em fim de seção.
+- Conferir com `trio/confere_banda.py arquivo.musicxml arquivo.pdf`: relê cabeças, acidentes, pausas, pontos, barras, hastes, ligaduras de ponta a ponta,
+  articulações, dinâmica, cifras e o alinhamento entre as pautas. Vale para parte e para grade. O `confere.py` continua servindo para uma voz só.
+- Leitura: separar os instrumentos, ler as notas com dois leitores e só aceitar o que os dois confirmam ou o que aparece no espectro.
+  Repetição de acorde fraca e notas a um semitom uma da outra são o que os leitores mais perdem.
+- Baixo: comparar pelos harmônicos; no grave a distância entre semitons é menor que a resolução da análise. Glissando e queda se veem na curva de afinação.
+- Bateria: bumbo e caixa pela força do ataque; nota-fantasma é a caixa bem mais fraca entre os golpes; aberto ou fechado sai do tempo que o chimbal soa.
+- Cifra: sair do que o piano e o baixo tocam juntos. No solo a harmonia muda; não copiar a da estrofe.
+- Áudio: `vs/base.py grade.musicxml pasta` toca a base com o fluidsynth, um arquivo por timbre. Serve também de prova: tocar o XML e comparar com a gravação,
+  compasso por compasso, nota e ataque (se um semitom para o lado combina mais, algo está errado na escrita ou no áudio).
 
 ### Só a grade em PDF, exportada do MuseScore
 - O PDF é vetorial: cada nota, pausa, acidente e articulação é um símbolo de fonte com posição exata. Ler com `pdfplumber` e escrever só o ritmo à mão.
