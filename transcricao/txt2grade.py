@@ -8,7 +8,7 @@ Uso:  python3 txt2grade.py entrada.grade.txt [saida.musicxml]
 FORMATO DO TEXTO
 ----------------
 Cabeçalho (linhas "chave: valor" antes da primeira parte):
-    title: Ameaça               -> work-title "Ameaça - Grade"
+    title: Ameaça               -> work-title "Ameaça - Grade" (com uma parte só, "Ameaça")
     pickup: 1                   (opcional) 1º compasso incompleto (anacruse) sem renumerar
     start: 0                    (opcional) numeração começa em 0 (compasso 0 = intro/anacruse)
     composer: Banda Living
@@ -390,7 +390,7 @@ def emit(head, parts, built):
     w('<?xml version="1.0" encoding="UTF-8"?>')
     w('<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">')
     w('<score-partwise version="3.0">')
-    w(f'  <work><work-title>{escape(title)} - Grade</work-title></work>')
+    w(f'  <work><work-title>{escape(title)}{" - Grade" if len(parts) > 1 else ""}</work-title></work>')
     w(f'  <identification><creator type="composer">{escape(head.get("composer", "Banda Living"))}</creator>'
       + (f'<creator type="arranger">{escape(head["arranger"])}</creator>' if head.get('arranger') else '') +
       '<encoding><software>txt2grade</software></encoding></identification>')
