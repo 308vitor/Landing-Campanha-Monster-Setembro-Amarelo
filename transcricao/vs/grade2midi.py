@@ -13,6 +13,7 @@ PPQ = 480
 SOM = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
 INST = {'Sax Alto': (65, 0, 84), 'Sax Tenor': (66, 1, 76), 'Trompete': (56, 2, 50), 'Trombone': (57, 3, 44)}  # programa GM, canal, pan
 DIN = {'pp': 50, 'p': 62, 'mp': 76, 'mf': 88, 'f': 98, 'ff': 110, 'fff': 118}
+TRINADO = 11.6                                               # notas por segundo
 UNID = {'whole': F(4), 'half': F(2), 'quarter': F(1), 'eighth': F(1, 2), '16th': F(1, 4)}
 
 
@@ -34,7 +35,7 @@ class Compasso:
 
 def compassos(part):
     """Eventos de cada compasso escrito, em semínimas a partir do início do compasso."""
-    div, tr, out, ts = 1, 0, [], (4, 4)
+    div, tr, out, ts, arm = 1, 0, [], (4, 4), 0
     for m in part.findall('measure'):
         c = Compasso(); c.num = m.get('number'); c.notas = []; c.marcas = []; c.bpm = None; c.txt = []; c.nav = set()
         c.imp = m.get('implicit') == 'yes'; c.conta = []; c.ini = c.fim = False; c.vezes = None; c.casa = c.casa2 = None; c.casa_fim = False
@@ -42,6 +43,7 @@ def compassos(part):
         for e in m:
             if e.tag == 'attributes':
                 if e.find('divisions') is not None: div = int(e.findtext('divisions'))
+                if e.find('key/fifths') is not None: arm = int(e.findtext('key/fifths'))
                 if e.find('time') is not None: ts = (int(e.findtext('time/beats')), int(e.findtext('time/beat-type')))
                 if e.find('transpose') is not None:
                     tr = int(e.findtext('transpose/chromatic') or 0) + 12 * int(e.findtext('transpose/octave-change') or 0)
@@ -82,6 +84,11 @@ def compassos(part):
                     n.din = [y.tag for x in nt if x.tag == 'dynamics' for y in x]
                     n.lg = [(x.get('type'), x.get('number', '1')) for x in nt if x.tag == 'slur']
                     n.gl = [x.get('type') for x in nt if x.tag in ('glissando', 'slide')]
+                    n.cima = None
+                    if 'trill-mark' in n.art:                    # nota de cima: a vizinha na armadura, ou com o acidente escrito no trinado
+                        s = 'CDEFGAB'; i = s.index(q.findtext('step')); l = s[(i + 1) % 7]; ac = next((x.text for x in nt if x.tag == 'accidental-mark'), None)
+                        al = {'sharp': 1, 'flat': -1, 'natural': 0}[ac] if ac else (arm > 'FCGDAEB'.index(l)) - (-arm > 'BEADGCF'.index(l))
+                        n.cima = 12 * (int(q.findtext('octave')) + 1 + (i == 6)) + SOM[l] + al + tr
                     n.x = e.findtext('notehead') == 'x'; n.voz = e.findtext('voice') or '1'; n.acorde = acorde
                     if n.x: c.conta.append(t0)               # nota em x = contagem da regência: vai para o click
                     else: c.notas.append(n)
@@ -211,7 +218,7 @@ def converter(caminho, bpm=None, contagem=False, click=True, metais=True, padrao
     trs = []; info.notas = {}; info.sons = {}               # sons: [início, fim, altura, força, gestos] em ticks, para o naipe de amostras
     if metais:
         for nome, p in sorted(zip(nomes, partes), key=lambda x: list(INST).index(x[0])):
-            ev, tocadas, ferm, sons = tocar(p, seq, ini, tk, INST[nome], nome); trs.append(ev); info.notas[nome] = tocadas; info.sons[nome] = sons
+            ev, tocadas, ferm, sons = tocar(p, seq, ini, tk, INST[nome], nome, lambda x: vig[seq[max(j for j in range(len(seq)) if ini[j] <= x)]]); trs.append(ev); info.notas[nome] = tocadas; info.sons[nome] = sons
             for a, b in ferm: info.__dict__.setdefault('ferm', set()).add((a, b))
         for a, b in sorted(getattr(info, 'ferm', ())):        # fermata: segura a nota mais ou menos o dobro
             k = max(j for j in range(len(seq)) if ini[j] <= a); bb = vig[seq[k]]
@@ -256,7 +263,7 @@ def info_rampas(est, vig):
     return out
 
 
-def tocar(part, seq, ini, tk, inst, nome):
+def tocar(part, seq, ini, tk, inst, nome, andamento=lambda t: 120.0):
     prog, ch, pan = inst
     ev = [(0, 0, meta(3, nome.encode())), (0, 1, bytes([0xC0 | ch, prog])), (0, 1, bytes([0xB0 | ch, 10, pan])), (0, 1, bytes([0xB0 | ch, 7, 104])),
           (0, 1, bytes([0xB0 | ch, 91, 38])), (0, 1, bytes([0xB0 | ch, 11, 112]))]
@@ -275,7 +282,7 @@ def tocar(part, seq, ini, tk, inst, nome):
         usadas = set(); gr = []
         for n in c.notas:
             if n.gr: gr.append(n); continue
-            q = Compasso(); q.t, q.f, q.p, q.art, q.gl, q.gr = T + n.t, T + n.t + n.d, n.p, set(n.art), n.gl, []
+            q = Compasso(); q.t, q.f, q.p, q.art, q.gl, q.gr, q.cima, q.tri = T + n.t, T + n.t + n.d, n.p, set(n.art), n.gl, [], n.cima, T + n.t
             if not n.acorde:
                 q.gr, gr = gr, []
                 for s in n.lg:
@@ -287,6 +294,7 @@ def tocar(part, seq, ini, tk, inst, nome):
             ant = vivas.get(n.p)
             if 'stop' in n.lig and ant is not None and ant.f == q.t:
                 ant.f = q.f; ant.gl = ant.gl + n.gl; ant.art |= n.art & {'falloff', 'doit'}
+                if n.cima and not ant.cima: ant.cima, ant.tri = n.cima, q.t      # trinado que começa no meio da nota ligada
                 if 'start' not in n.lig: vivas.pop(n.p)
                 continue
             grade.append((q.t, 'nota', q)); tocadas.append(q)
@@ -318,9 +326,17 @@ def tocar(part, seq, ini, tk, inst, nome):
         seg = min((x for x in porp[v.p] if x > v.t), default=None)
         if seg is not None: s1 = max(s0 + 15, min(s1, tk(seg) - 12))   # nota repetida: solta antes de atacar de novo
         for j, g in enumerate(v.gr):                          # apojatura: rápida, antes do tempo
-            a0 = max(0, s0 - 50 * (len(v.gr) - j)); sons.append([a0, a0 + 48, g.p, min(120, vel - 8), {'orn': True}])
+            a0 = max(0, s0 - 50 * (len(v.gr) - j)); sons.append([a0, a0 + 48, g.p, min(120, vel - 8), {'orn': True, 'leg': True}])
+        if v.gr:
+            a0 = s0 - 50 * len(v.gr)
+            for x in sons:
+                if x[0] < a0 < x[1]: x[1] = a0 - 2
         gesto = {k: True for k in ('scoop', 'falloff', 'doit') if k in a}; gesto['leg'] = v.leg
-        sons.append([s0, s1, v.p, max(20, min(124, vel)), gesto])
+        if v.cima:                                            # trinado: começa na nota escrita e acaba nela
+            st = tk(v.tri); seg1 = tk(F(1)) / (60 / andamento(v.t)); k = max(3, int(round((s1 - st) / seg1 * TRINADO))); k += k % 2 == 0
+            for j in range(k):
+                sons.append([st + (s1 - st) * j // k if j else s0, st + (s1 - st) * (j + 1) // k, v.cima if j % 2 else v.p, max(20, min(124, vel - 6 * (j % 2))), {'orn': True, 'leg': j < k - 1 or v.leg}])
+        else: sons.append([s0, s1, v.p, max(20, min(124, vel)), gesto])
         if extra.get(t) == 'fp' and tk(v.f) - s0 > 240:
             cc(t, 11, 120); cc(t + F(1, 5), 11, 62)
             if not any(x <= v.f and y > t for x, y, _ in ganchos): cc(v.f, 11, 112)

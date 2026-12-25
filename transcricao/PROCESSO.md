@@ -103,7 +103,7 @@ partes e um PDF por instrumento, no formato da banda. Exemplos completos: `entre
      barras e cabeças. Ainda não faz: segunda voz (o programa para e avisa); divisi vai como notas empilhadas.
    - Medley: `--subtitulo "MÚSICA - MÚSICA"` põe a segunda linha do título e `--arquivo "Nome"` muda o nome do arquivo.
    - Duas músicas: `--titulo2 "Segunda música"` põe os dois nomes no mesmo tamanho, um embaixo do outro, como nas folhas da banda.
-   - `--S 21` diminui a pauta e `--abre .45` afasta mais as linhas quando sobra página.
+   - `--S 21` diminui a pauta e `--abre .45` afasta mais as linhas quando sobra página (`--abre_fim .75`: o mesmo, na última página).
    - `--L1 7,8,9` diz quantas linhas a primeira página pode ter e `--nmax 11` o máximo nas outras: serve para a virada cair em pausa.
    - Quebra de página: em pausa, fora de ritornelo e fora do trecho entre o segno e o D.S.
 4. `trio/confere.py "Música - Grade.musicxml" pasta/ "Música"` relê os PDFs e compara cada nota com a grade,
@@ -131,6 +131,10 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Nota duvidosa em passagem rápida: olhar só os parciais que sobem em relação aos milissegundos anteriores; o que já soava é cauda.
 - Superagudo com a mão parada na posição do grave (dá para ver no vídeo) é série de harmônicos: escrever o som real e avisar.
 - `8va ... 8vae` no texto põe a oitava acima (`octave-shift` no MusicXML, altura real na nota); `S` desenha o scoop.
+- `[F#m7(9)]` no texto põe a cifra sobre a próxima nota, já no tom escrito da parte. `T` é o trinado; `Tn`, `T#` e `Tb` põem o acidente da nota de cima
+  (precisa quando ela foge da armadura: trinado de semitom, por exemplo).
+- Passar solo de trompete para sax tenor: a escrita é a mesma e soa uma oitava abaixo. O que fica abaixo do Si♭ grave sobe uma oitava, sempre a frase inteira.
+- Trinado e tremolo: medir quantas notas por segundo e quais, pela troca de energia entre os harmônicos das duas notas, antes de escolher `T` ou fusas.
 - Prova final: reler o XML pronto, voltar para o som real e achar cada nota na gravação, na ordem.
 
 ### Arranjo de sopros tirado de gravação
@@ -157,7 +161,7 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - `vs/vs.py grade.musicxml pasta/` faz o VS em MP3: click no lado esquerdo, metais no direito, na melhor qualidade que cabe em 7,19 MB (limite do envio ao Drive).
   Precisa de `fluidsynth` e MuseScore General (só o click), `ffmpeg`, `numpy`, `scipy`, `mido` e do banco de sons abaixo. Os MP3 e o banco não ficam no repositório; os MIDI estão em `vs/midi/`.
 - Som dos metais: gravações reais, nota por nota. `vs/banco.py pasta_tinysol pasta_sax_tenor banco.pkl` monta o banco (afina em Lá 440, iguala volume e ataque) e
-  `vs/naipe.py` toca (alterna gravações nas notas repetidas, emenda as ligaduras, vibrato nas longas, scoop, queda, doit e glissando). Caminho do banco: variável `VS_BANCO`.
+  `vs/naipe.py` toca (alterna gravações nas notas repetidas, emenda as ligaduras, vibrato nas longas, scoop, queda, doit, glissando, trinado e apojatura ligada). Caminho do banco: variável `VS_BANCO`.
   - Trompete, trombone e sax alto: [TinySOL](https://zenodo.org/records/3685367), de Cella, Ghisi, Lostanlen, Lévy, Fineberg e Maresz, CC BY 4.0.
   - Sax tenor: [Good-sounds](https://zenodo.org/records/4588740), de Romani Picas, Parra Rodriguez, Dabiri e Serra, CC BY 4.0 (só `sax_tenor`, `good-sound`, microfone Neumann).
   - A licença pede o crédito: ele vai no campo de comentário de cada MP3.

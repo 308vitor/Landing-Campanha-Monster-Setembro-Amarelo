@@ -25,7 +25,7 @@ for idx,part in enumerate(r.findall('part')):
         cur=[]; z=collections.Counter(); Z.append(z); EX.append(ab)
         for e in m.iter('slur'): ab=e.get('type')=='start'
         if mi and m.find('attributes/key') is not None: kc[mi]=int(m.findtext('attributes/key/fifths'))
-        for q,t in(('staccato','stac'),('accent','acc'),('tenuto','ten'),('fermata','ferm'),('doit','doit'),('falloff','fall'),('segno','segno'),('coda','coda'),('sf','sf'),('sfz','sfz'),('strong-accent','marc'),('trill-mark','trin')): z[t]=sum(1 for _ in m.iter(q))
+        for q,t in(('staccato','stac'),('accent','acc'),('tenuto','ten'),('fermata','ferm'),('doit','doit'),('falloff','fall'),('segno','segno'),('coda','coda'),('sf','sf'),('sfz','sfz'),('strong-accent','marc'),('trill-mark','trin'),('accidental-mark','ac.trin')): z[t]=sum(1 for _ in m.iter(q))
         z['pontos']=sum(len(e.findall('dot')) for e in m.findall('note')); z['rit']=sum(1 for _ in m.iter('repeat')); z['casa']=sum(1 for e in m.iter('ending') if e.get('type')=='start')
         z['quialt']=sum(1 for e in m.iter('tuplet') if e.get('type')=='start'); z['caixa']=sum(1 for _ in m.iter('rehearsal'))
         lig+=sum(1 for e in m.iter('tie') if e.get('type')=='start')+sum(1 for e in m.iter('slur') if e.get('type')=='start')
@@ -48,8 +48,8 @@ for idx,part in enumerate(r.findall('part')):
             OITP+=len(re.findall('8va',''.join(c['text'] for c in pg.chars)))
             arcos+=sum(1 for c in pg.curves if c['fill'] and c['stroke'] and c['width']>4)
             for ci,c in enumerate(clefs):
-                hl=sorted({round(l['top'],1) for l in L if abs(l['x1']-l['x0'])>500 and abs(l['top']-c[2])<25}); assert len(hl)==5,hl; top,bot=hl[0],hl[-1]; S=bot-top; hs=S/8
-                bars=sorted(l['x0'] for l in L if abs(l['x1']-l['x0'])<.01 and abs(min(l['top'],l['bottom'])-top)<.3 and abs(max(l['top'],l['bottom'])-bot)<.3 and l['linewidth']>1.2)
+                hl=sorted({round(l['top'],1) for l in L if abs(l['x1']-l['x0'])>500 and abs(l['top']-c[2])<25}); assert len(hl)==5,hl; top,bot=hl[0],hl[-1]; S=bot-top; hs=S/8; lim=.1135*S          # lim: ponto de aumento (menor) x ponto de ritornelo (maior)
+                bars=sorted(l['x0'] for l in L if abs(l['x1']-l['x0'])<.01 and abs(min(l['top'],l['bottom'])-top)<.3 and abs(max(l['top'],l['bottom'])-bot)<.3 and l['linewidth']>.055*S)
                 ed=[]
                 for b in bars:
                     if not ed or b-ed[-1]>.5*S: ed.append(b)
@@ -68,7 +68,7 @@ for idx,part in enumerate(r.findall('part')):
                     z=collections.Counter(MK[q[0]] for q in C if q[0] in MK and a<q[1]+(.7*S if q[0] in(0xE047,0xE048) else 0)<b and perto(q[2]))
                     for q in cir:
                         x=(q['x0']+q['x1'])/2; y=(q['top']+q['bottom'])/2
-                        if a-.8*S*(q['width']>2.5)<x<b and perto(y) and q['width']<=2.5: z['pontos']+=1
+                        if a-.8*S*(q['width']>lim)<x<b and perto(y) and q['width']<=lim: z['pontos']+=1
                     return z
                 for b in ed:
                     inn=lambda x:prev<x<b
@@ -90,11 +90,11 @@ for idx,part in enumerate(r.findall('part')):
                     if len(ev)==1 and ev[0][1]=='r' and ev[0][2]=='whole': ev=[(0,'r','R')]
                     mp=sorted([z for z in mini if inn(z[1]) and (P or z[1]>ev[0][0])],key=lambda z:z[1])
                     AL.append((len(P),[(round((bot-z[2])/hs),next((AC[q[0]] for q in mp if q[0] in AC and abs(q[2]-z[2])<.6 and 0<z[1]-q[1]<.4*S),None)) for z in mp if z[0] in HD]))
-                    P.append([(k,sorted(v) if k=='n' else v) for _,k,v in ev]); Q.append((len(P)-1,1,marcas(prev,b))); prev=b
+                    P.append([(k,sorted(v) if k=='n' else v) for _,k,v in ev]); mk=marcas(prev,b); mk['ac.trin']=sum(1 for q in mp if q[0] in AC and not any(z[0] in HD and abs(q[2]-z[2])<.6 and 0<z[1]-q[1]<.4*S for z in mp)); Q.append((len(P)-1,1,mk)); prev=b
                 f=sorted([z for z in nx if z[0] in AC and z[1]>prev],key=lambda z:z[1])
                 k=kc.get(len(P)); w=[round((bot-z[2])/hs) for z in f]
                 if w!=([q-(0 if clef=='G' else 2) for q in KS['sharp' if k>0 else 'flat'][:abs(k)]] if k else []): print('armadura de aviso',inst,len(P)+1,w); bad+=1
-                rd=sum(1 for q in cir if q['width']>2.5 and top<(q['top']+q['bottom'])/2<bot)
+                rd=sum(1 for q in cir if q['width']>lim and top<(q['top']+q['bottom'])/2<bot)
                 er=sum(Z[i]['rit'] for i in range(ini,len(P)))
                 if rd!=2*er: print('ritornelo',inst,ini+1,rd,er); bad+=1
                 cs=sum(1 for q in txt if q['text']=='.' and top-1.9*S<H-q['matrix'][5]<top-.2*S and any(t['text'].isdigit() and -.6*S<t['x0']-q['x0']<0 and abs(t['bottom']-q['bottom'])<1 for t in txt) and q['x0']>x0+.5*S)

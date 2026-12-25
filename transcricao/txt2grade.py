@@ -35,12 +35,14 @@ Notas:  <altura><oitava>/<dur>[pontos][mods]
 Modificadores (sufixo da nota): >  acento  '  staccato  _ tenuto  ^ marcato
     ~ ligadura (tie) para a próxima   ( início de ligadura de expressão   ) fim
     F fermata   X cabeça em x   S scoop   D falloff (DD queda longa)   O doit   L glissando até a próxima nota
-    M mordente   W mordente superior   T trinado (numa nota ligada, a linha ondulada vai até a última)
+    M mordente   W mordente superior   T trinado (numa nota ligada, a linha ondulada vai até a última);
+    Tn T# Tb = trinado com acidente na nota de cima
     =txt  letra/lyric (ex: =1)
 Quiálteras: {3 d5/8 e5 f5}  (3 no tempo de 2),  {5:4 ...}, {6:4 ...}
 Diretivas (tokens soltos no compasso, valem na posição em que aparecem):
     "texto"     texto acima (intro, solo, refrão...)      _"texto"   texto abaixo da pauta
     @A  @"I Will Survive"   marca de ensaio (nome da música no pot-pourri)
+    [F#m7(9)] [A7/C#]       cifra em cima da próxima nota (no tom ESCRITO da parte, sem espaço dentro)
     !mf !f !p !ff !sfz ...   dinâmica
     cresc  dim  hp/        início de < , início de > , fim do hairpin
     tempo=120   metrônomo (semínima)    tempo=73.  semínima pontuada (6/8)   tempo=100h  mínima (2/2)
@@ -63,6 +65,12 @@ TYPES = {Fr(4): 'whole', Fr(2): 'half', Fr(1): 'quarter', Fr(1, 2): 'eighth',
          Fr(1, 4): '16th', Fr(1, 8): '32nd', Fr(1, 16): '64th'}
 STEPS = 'CDEFGAB'
 SHARP_ORDER = 'FCGDAEB'
+# sufixo da cifra -> tipo no MusicXML (o que aparece na folha é sempre o sufixo escrito, em "text")
+CIFRAS = {'': 'major', 'm': 'minor', '7': 'dominant', '7M': 'major-seventh', 'm7': 'minor-seventh', '6': 'major-sixth', 'm6': 'minor-sixth',
+          '9': 'dominant-ninth', '7(9)': 'dominant-ninth', '7M(9)': 'major-ninth', 'm7(9)': 'minor-ninth', '13': 'dominant-13th', '7(13)': 'dominant-13th',
+          'm7(b5)': 'half-diminished', 'º': 'diminished', 'º7': 'diminished-seventh', '+': 'augmented', '7(#5)': 'augmented-seventh',
+          'm(7M)': 'major-minor', 'sus4': 'suspended-fourth', '4': 'suspended-fourth', '7(11)': 'dominant-11th', 'm7(11)': 'minor-11th'}
+CIFRA_RE = re.compile(r'\[([A-G])(#|b)?([^\]]*?)(?:/([A-G])(#|b)?)?\]')
 
 
 def key_alter(fifths, step):
@@ -166,6 +174,11 @@ def build_part(p, head):
                 meas['assert_no'] = int(t[1:]); continue
             if t == '&':
                 events.append(Ev(kind='backup')); continue
+            if t.startswith('['):
+                c = CIFRA_RE.fullmatch(t)
+                if not c:
+                    raise Err(f'cifra inválida "{t}" no compasso: {src}')
+                events.append(Ev(kind='harm', cifra=c.groups())); continue
             if t in ('SEGNO', 'CODA'):
                 events.append(Ev(kind=t.lower())); continue
             if t.startswith('"'):
@@ -265,6 +278,7 @@ def build_part(p, head):
                 elif ch == 'M': md['mordent'] = True
                 elif ch == 'W': md['invmordent'] = True
                 elif ch == 'T': md['trill'] = True
+                elif ch in '#bn' and md.get('trill'): md['trill'] = {'#': 'sharp', 'b': 'flat', 'n': 'natural'}[ch]
                 else:
                     raise Err(f'modificador desconhecido "{ch}" em "{t}"')
             ev = Ev(kind='note', grace=bool(grace), rest=(ptxt == 'r'), mrest=False, pitches=pitches,
@@ -433,6 +447,13 @@ def emit(head, parts, built):
             for ev in m['events']:
                 if ev.kind == 'backup':
                     w(f'      <backup><duration>{int(mdur * divs)}</duration></backup>')
+                elif ev.kind == 'harm':
+                    fund, ac, suf, bx, bac = ev.cifra
+                    alt = lambda q, tag: f'<{tag}>{1 if q == "#" else -1}</{tag}>' if q else ''
+                    tipo = CIFRAS.get(suf) or ('minor-seventh' if suf.startswith('m7') else 'minor' if suf.startswith('m') else 'dominant' if suf.startswith('7') and not suf.startswith('7M') else 'major-seventh' if suf.startswith('7M') else 'other')
+                    w(f'      <harmony><root><root-step>{fund}</root-step>{alt(ac, "root-alter")}</root>'
+                      f'<kind text="{escape(suf.replace("b", "♭").replace("#", "♯"))}">{tipo}</kind>'
+                      + (f'<bass><bass-step>{bx}</bass-step>{alt(bac, "bass-alter")}</bass>' if bx else '') + '</harmony>')
                 elif ev.kind == 'words':
                     pl = 'below' if getattr(ev, 'below', False) else 'above'
                     w(f'      <direction placement="{pl}"><direction-type><words>{escape(ev.text)}</words></direction-type></direction>')
@@ -519,6 +540,7 @@ def emit(head, parts, built):
                             nots.append('<articulations>' + ''.join(arts) + '</articulations>')
                         if ci == 0:
                             orn = [f'<{t}/>' for k, t in (('mordent', 'mordent'), ('invmordent', 'inverted-mordent'), ('trill', 'trill-mark')) if ev.mods.get(k)]
+                            if isinstance(ev.mods.get('trill'), str): orn.append(f'<accidental-mark placement="above">{ev.mods["trill"]}</accidental-mark>')
                             if ev.mods.get('trill') and ev.mods.get('tie'): orn.append('<wavy-line type="start" number="1"/>')
                             if getattr(ev, 'trill_fim', False): orn.append('<wavy-line type="stop" number="1"/>')
                             if orn:

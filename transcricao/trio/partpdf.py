@@ -1,7 +1,7 @@
 """Grade (MusicXML) -> PDF de cada parte no formato da Banda Living, sem precisar de um PDF modelo.
 Medidas (em alturas de pauta S), espaçamento e regras de gravação tirados das 41 partes prontas.
 Uso: partpdf.py grade.musicxml "Título" pasta_saida [--subtitulo "MÚSICA - MÚSICA"] [--arquivo "Nome do arquivo"]
-     [--partes 0,1,2] [--S 22] [--abre .12: quanto cada linha pode se afastar para encher a página, em alturas de pauta]
+     [--partes 0,1,2] [--S 22] [--abre .12: quanto cada linha pode se afastar para encher a página, em alturas de pauta] [--abre_fim 0: idem, na última]
      [--banda "Banda Living": nome no alto, à direita; --banda "" tira]
 Compasso inicial implicit="yes" é anacruse: fica sem número e o 1 é o primeiro compasso inteiro."""
 import sys,os,re,math,argparse
@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 AQUI=os.path.dirname(os.path.abspath(__file__)); SA=os.path.join(os.path.dirname(AQUI),'sax_alto')
 _c=os.getcwd(); sys.path.insert(0,SA); os.chdir(SA)
 from glyphs import MAP
-MAP.update({'tr':0xE566,'~tr':0xEAA4,'queda':0xE5D9})          # trinado, linha ondulada e queda longa
+MAP.update({'tr':0xE566,'~tr':0xEAA4,'queda':0xE5D9,'pp':0xE52B})      # trinado, linha ondulada, queda longa e pianíssimo
 from altopdf import G,write,RISE,ACCX,KSP,SHARPK,FLATK,FONT,sgn,rule_art
 from score import O
 from reportlab.pdfbase import pdfmetrics
@@ -17,7 +17,7 @@ os.chdir(_c)
 W,H=595.28,841.89; X0,X1=17.01,578.27
 STEPS='CDEFGAB'; ACCT={'sharp':'#','flat':'b','natural':'n','double-sharp':'x','flat-flat':'B'}
 HW={'œ':.336,'˙':.359,'w':.389}
-WD={round(1/6,6):.7,round(1/3,6):.86,.125:.62,.25:.75,.5:1.0,2/3:1.1,.75:1.12,1.0:1.3,1.5:1.45,2.0:1.6,3.0:1.75,4.0:2.1}
+WD={round(1/12,6):.56,.125:.62,round(1/6,6):.7,.25:.75,round(1/3,6):.86,.375:.88,.5:1.0,2/3:1.1,.75:1.12,1.0:1.3,1.5:1.45,2.0:1.6,3.0:1.75,4.0:2.1}
 U=.75; TEXTO='TTkJazzTextExtended'; TIMES='TimesNewRomanPSMT'
 def tw(t,size,font=TEXTO): f,k=FONT[font]; return pdfmetrics.stringWidth(t,f,size*k)
 def chars(t,x,y,size,font=TEXTO):
@@ -101,6 +101,7 @@ def ler(part):
                     elif c.tag=='ornaments':
                         for a in c:
                             if a.tag=='trill-mark': E.trill=True
+                            elif a.tag=='accidental-mark' and a.text in ACCT: E.trac=ACCT[a.text]      # acidente da nota de cima do trinado
                             elif a.tag!='wavy-line': nao(a.tag)
                     elif c.tag in('glissando','slide'): E['gl_'+c.get('type')]=True
                     elif c.tag!='tied': nao(c.tag)
@@ -134,6 +135,7 @@ def folga(e,n):
     if n and n.apo: a+=apow(n)
     if n and n.scoop: a+=.3
     if e.falloff and e.dots: a+=.2
+    if e.falloff and n and n.rest and e.d<.3: a+=.4
     if e.doit: a+=.3
     if e.falloff=='long': a+=.55
     if e.gl_start: a+=.45
@@ -466,11 +468,12 @@ def sinais(s,B,ultimo):
     while j<len(E):
         b,e=E[j]; j+=1
         if not(e.trill or e.trc): continue
-        x0=e.x-.05*S; tr=e.trill
+        x0=e.x-.05*S; tr=e.trill; ac=e.trac if tr else None
         while j<len(E) and E[j][1].trc: b=E[j][0]; j+=1
-        x1=E[j][1].x-.3*S if j<len(E) and E[j][0] is b else b.xr-.15*S; y=s.top-.25*S; xw=x0+(.47*S if tr else 0); w=.519*S
-        while bate(s,x0,x1,y-.45*S-.06*S,y+.08*S): y-=.5
+        x1=E[j][1].x-.3*S if j<len(E) and E[j][0] is b else b.xr-.15*S; y=s.top-.25*S; xw=x0+(.47*S if tr else 0)+(.2*S if ac else 0); w=.519*S
+        while bate(s,x0,x1,y-(.6 if ac else .45)*S-.06*S,y+.08*S): y-=.5
         if tr: s.g('tr',x0,y,S,False)
+        if ac: s.g(ac,x0+.48*S,y-.3*S,.6*S,False)
         for q in range(max(1,int((x1-xw)/w+.15))): s.g('~tr',xw+q*w,y-.02*S,S,False)
         s.ink.append((x0,x1,y-.45*S,y,'tr'))
     # oitava acima: 8va e tracejado, com gancho no fim quando não continua no próximo sistema
@@ -490,9 +493,9 @@ def sinais(s,B,ultimo):
         s.ink.append((x0,x1,y-.75*z,y+.05*S,'8va'))
     # crescendo que vem do sistema anterior
     hh=.1875*S; meio=lambda xa,xb,y,a,b: (s.path([('m',(xa,y-hh*a)),('l',(xb,y-hh*b))],.5,'<'),s.path([('m',(xa,y+hh*a)),('l',(xb,y+hh*b))],.5,'<'))
-    pend=[]
+    prox=(B[-1].ms[-1].i+1,0); pend=[]            # sinal que acaba na 1ª nota do próximo sistema fecha no fim deste
     for h in s.hp:
-        xa=B[0].xl; dentro=h.b[0] in pos; xb=X1-.1*S if not dentro else xem(*h.b)-.25*S if pos[h.b[0]].kind=='N' and h.b[1]<pos[h.b[0]].dur else pos[h.b[0]].xr-.15*S; y=s.bot+.41*S
+        xa=B[0].xl; dentro=h.b[0] in pos or h.b==prox; xb=X1-.1*S if not dentro or h.b==prox else xem(*h.b)-.25*S if pos[h.b[0]].kind=='N' and h.b[1]<pos[h.b[0]].dur else pos[h.b[0]].xr-.15*S; y=s.bot+.41*S
         while bate(s,xa,xb,y-hh-.1*S,y+hh): y+=.5
         a,b=(.5,1) if h.t=='crescendo' else (.5,0); meio(xa,xb,y,a,b if dentro else a)
         if not dentro: pend.append(h)
@@ -500,16 +503,16 @@ def sinais(s,B,ultimo):
     for b in B:
         base=0
         for on,d in b.dyn:
-            t={'sf':'sf','sfz':'ß','mf':'F','mp':'P','f':'f','p':'p','ff':'ƒ','fp':'Í'}[d]; g=G.box(t); x=xem(b.i,on)-.1*S; y=s.bot+.78*S
+            t={'sf':'sf','sfz':'ß','mf':'F','mp':'P','f':'f','p':'p','ff':'ƒ','fp':'Í','pp':'pp'}[d]; g=G.box(t); x=xem(b.i,on)-.1*S; y=s.bot+.78*S
             while bate(s,x+g[0]*S,x+g[2]*S,y-g[3]*S-.08*S,y-g[1]*S): y+=.5
             s.g(t,x,y,S)
         for h in b.hair:
-            if h.b[0] not in pos:                 # continua no próximo sistema
+            if h.b[0] not in pos and h.b!=prox:   # continua no próximo sistema
                 xa=xem(*h.a); xb=X1-.1*S; y=s.bot+.41*S
                 while bate(s,xa,xb,y-hh-.1*S,y+hh): y+=.5
                 meio(xa,xb,y,*((0,.5) if h.t=='crescendo' else (1,.5))); pend.append(h); continue
-            xa=xem(*h.a); xb=xem(*h.b)-.25*S if pos[h.b[0]].kind=='N' and h.b[1]<pos[h.b[0]].dur else pos[h.b[0]].xr-.15*S; hh=.1875*S; y=s.bot+.41*S
-            if h.b[1]>=pos[h.b[0]].dur: xb=max([e.x for e in pos[h.b[0]].ev if e.rest and e.x>xa] or [xb])-.25*S
+            xa=xem(*h.a); xb=X1-.1*S if h.b==prox else xem(*h.b)-.25*S if pos[h.b[0]].kind=='N' and h.b[1]<pos[h.b[0]].dur else pos[h.b[0]].xr-.15*S; hh=.1875*S; y=s.bot+.41*S
+            if h.b!=prox and h.b[1]>=pos[h.b[0]].dur: xb=max([e.x for e in pos[h.b[0]].ev if e.rest and e.x>xa] or [xb])-.25*S
             while bate(s,xa,xb,y-hh-.1*S,y+hh): y+=.5
             s.path([('m',(xb,y-hh)),('l',(xa,y)),('l',(xb,y+hh))] if h.t=='crescendo' else [('m',(xa,y-hh)),('l',(xb,y)),('l',(xa,y+hh))],.5,'<')
     s.hp=pend
@@ -559,6 +562,8 @@ def sinais(s,B,ultimo):
             if x is None: a,c=max(q for q in p if q[0]<on),min(q for q in p if q[0]>on); x=a[1]+(c[1]-a[1])*(on-a[0])/(c[0]-a[0])
             C.append([x,cifw(t,z),t])
     for a,c in zip(C,C[1:]): c[0]=max(c[0],a[0]+a[1]+.22*S)
+    lim=X1                                        # a última não passa da margem; se preciso, empurra as anteriores
+    for c in reversed(C): c[0]=min(c[0],lim-c[1]); lim=c[0]-.22*S
     while any(bate(s,x-.05*S,x+w+.05*S,y-.75*z-.06*S,y+.22*z+.08*S) for x,w,_ in C): y-=.5
     for x,w,t in C:
         s.ink.append((x,x+w,y-.75*z,y+.2*z,'cifra'))
@@ -589,7 +594,7 @@ def cabecalho(titulo,titulo2,sub):
     z=44.0
     while tw(titulo,z)>330: z-=.5
     return chars(titulo,W/2-tw(titulo,z)/2+1,73,z)+(chars(sub,W/2-tw(sub,14,TIMES)/2,97.5,14,TIMES) if sub else [])
-def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12,banda='Banda Living',L1=(8,9),nmax=10,titulo2=None):
+def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12,banda='Banda Living',L1=(8,9),nmax=10,titulo2=None,abre_fim=0):
     ana=part.find('measure').get('implicit')=='yes'
     ms,clef,key,tm=ler(part); B=blocos(ms); (c,seqs),ks=linhas(B,key,S,L1,nmax)
     n=len(B); log=[]; ops=[]; pags=[]; GAP=3.58*S; ini=0; casa=False; hp=[]
@@ -617,7 +622,7 @@ def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12,banda='Banda Living',L1=
         sobra=806-S-1.0*S-(y0+sum(gaps))
         if sobra<0:                               # aperta só o que tem folga
             fl=[g-max(3.2*S,0) for g in gaps]; gaps=[g+sobra*max(0,f)/sum(max(0,z) for z in fl) for g,f in zip(gaps,fl)]; log.append(('APERTOU',pi+1,round(sobra,1)))
-        elif pi<len(seqs)-1 and gaps and sobra>.05*S*len(gaps): gaps=[g+min(abre*S,sobra/len(gaps)) for g in gaps]
+        elif gaps and sobra>.05*S*len(gaps) and (a:=abre if pi<len(seqs)-1 else abre_fim): gaps=[g+min(a*S,sobra/len(gaps)) for g in gaps]
         tops=[y0]
         for g in gaps: tops.append(tops[-1]+g)
         out,sy,tx,casa,hp=desenha(tops,casa,hp)
@@ -633,9 +638,9 @@ def fazer(part,titulo,inst,saida,S=22,sub=None,abre=.12,banda='Banda Living',L1=
         pags.append(O(W=W,H=H,S=S)); ops.append(out)
     write(pags,ops,saida,f'{titulo} - {inst}',inst,banda); return log
 if __name__=='__main__':
-    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--titulo2',help='segunda música, embaixo da primeira'); ap.add_argument('--arquivo'); ap.add_argument('--partes',default=''); ap.add_argument('--S',type=float,default=22); ap.add_argument('--abre',type=float,default=.12); ap.add_argument('--banda',default='Banda Living'); ap.add_argument('--L1',default='8,9',help='sistemas na primeira página (escolhe o melhor da lista)'); ap.add_argument('--nmax',type=int,default=10,help='máximo de sistemas nas outras páginas')
+    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--titulo2',help='segunda música, embaixo da primeira'); ap.add_argument('--arquivo'); ap.add_argument('--partes',default=''); ap.add_argument('--S',type=float,default=22); ap.add_argument('--abre',type=float,default=.12); ap.add_argument('--abre_fim',type=float,default=0,help='o mesmo que --abre, para a última página'); ap.add_argument('--banda',default='Banda Living'); ap.add_argument('--L1',default='8,9',help='sistemas na primeira página (escolhe o melhor da lista)'); ap.add_argument('--nmax',type=int,default=10,help='máximo de sistemas nas outras páginas')
     a=ap.parse_args(); r=ET.parse(a.src).getroot(); nm={p.get('id'):p.findtext('part-name') for p in r.iter('score-part')}; os.makedirs(a.dst,exist_ok=True)
     for i,p in enumerate(r.findall('part')):
         if a.partes and str(i) not in a.partes.split(','): continue
         inst=nm[p.get('id')]; f=f'{a.dst}/{a.arquivo or a.titulo} - {inst}.pdf'; print(f)
-        for l in fazer(p,a.titulo,inst,f,a.S,a.subtitulo,a.abre,a.banda,[int(x) for x in a.L1.split(',')],a.nmax,a.titulo2): print('   ',*l)
+        for l in fazer(p,a.titulo,inst,f,a.S,a.subtitulo,a.abre,a.banda,[int(x) for x in a.L1.split(',')],a.nmax,a.titulo2,a.abre_fim): print('   ',*l)
