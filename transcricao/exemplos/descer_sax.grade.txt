@@ -1,0 +1,38 @@
+title: Descer pra BC
+time: 4/4
+
+@part Sax Tenor | clef=G2 | key=1 | transpose=-8,-14
+REG dbl |
+r/2 r/4 r/8 !mf e5/16( f5/16 |
+g5/8.') b5/16 r/8 a5/8 g5/4' f5/4' dbl |
+%4 @"VERSO" dim e5/1~ |
+e5/1 hp/ |
+R |
+r/2 !mf b5/4_ g5/4_ |
+a5/1~ |
+a5/1 |
+c5/1 |
+b4/1 |
+dim e4/1~ hp/ |
+%13 dim e4/1~ hp/ |
+cresc e4/1~ |
+e4/2 hp/ !mf b4/4_ g4/4_ |
+a4/1~ |
+a4/1 |
+e5/1 |
+d#5/4_ r/4 r/2 |
+%20 R dbl |
+@"REFRÃO 1ª VEZ" R*12 dbl |
+@"REFRÃO 2ª VEZ" R*11 |
+%44 r/2 r/8 e5/8' e5/8' e5/8' dbl |
+%45 @"SOLO" e5/8' r/8 b4/8' d5/8' e5/8' r/8 b4/8' d5/8' |
+e5/8' r/8 f5/8' e5/8' r/8 e5/8' e5/8' e5/8' |
+e5/8' r/8 b4/8' d5/8' e5/8' r/8 b4/8' d5/8' |
+%48 e5/8' r/8 f5/8' e5/8' r/8 e5/8' e5/8' e5/8' |
+d5/8' r/8 a4/8' c5/8' d5/8' r/8 a4/8' c5/8' |
+d5/8' r/8 e5/8' d5/8' r/8 d5/8' d5/8' d5/8' |
+%51 c5/8' r/8 r/8 c5/8' d5/8' r/8 d5/8' c5/8' |
+b4/8' r/8 f4/8' d#4/8' r/2 dbl |
+%53 @"VERSO" R*9 dbl |
+%62 @"REFRÃO 1ª VEZ" R*12 dbl |
+@"REFRÃO 2ª VEZ" R*13 fin

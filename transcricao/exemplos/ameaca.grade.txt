@@ -1,0 +1,42 @@
+title: Ameaça
+composer: Banda Living
+time: 4/4
+
+@part Sax tenor | clef=G2 | key=-1 | transpose=-8,-14
+REG dbl | "intro" R | R |
+rs R*8 | R*16 dbl | R*16 dbl | R*16 dbl |
+%60 "solo" {3 d5/8 e5 f5} {3 d5 e5 f5} {3 d5 e5 f5} {3 d5 e5 f5} |
+{3 d5/8 e5 f5} {3 d5 e5 f5} {3 d5 e5 f5} {3 d5 e5 f5} |
+{3 d5/8 e5 f5} {3 d5 e5 f5} {3 d5 e5 f5} {3 d5 e5 f5} |
+{3 d5/8 e5 f5} {3 d5 e5 f5} {3 d5 e5 f5} {3 d5 e5 f5} |
+%64 a4/16> a4/8.' r/8 a4' bb4/16> bb4/8.' r/8 a4' |
+a4/16> a4/8.' r/8 a4' bb4/16> bb4/8.' r/8 a4' |
+%66 f4/16> f4/8.' r/8 f4' g4/16> g4/8. r/8 f4' |
+a4/16> a4/8.' r/8 f4' e4/16> e4/8.' r/8 e4 re |
+%68 d4/1 fin |
+
+@part Trompete | clef=G2 | key=-1 | transpose=-1,-2
+REG dbl | "intro" R | R |
+rs R*8 | R*16 dbl | R*16 dbl | R*16 dbl |
+%60 "solo" {3 d4/8 e4 f4} {3 d4 e4 f4} {3 d4 e4 f4} {3 d4 e4 f4} |
+{3 d4/8 e4 f4} {3 d4 e4 f4} {3 d4 e4 f4} {3 d4 e4 f4} |
+{3 d4/8 e4 f4} {3 d4 e4 f4} {3 d4 e4 f4} {3 d4 e4 f4} |
+{3 d4/8 e4 f4} {3 d4 e4 f4} {3 d4 e4 f4} {3 d4 e4 f4} |
+%64 a4/16> a4/8.' r/8 a4' bb4/16> bb4/8.' r/8 a4' |
+a4/16> a4/8.' r/8 a4' bb4/16> bb4/8.' r/8 a4' |
+%66 f4/16> f4/8.' r/8 f4' g4/16> g4/8. r/8 f4' |
+a4/16> a4/8.' r/8 f4' e4/16> e4/8.' r/8 e4 re |
+%68 a4/1 fin |
+
+@part Trombone | clef=F4 | key=-3
+REG dbl | "intro" R | R |
+rs R*8 | R*16 dbl | R*16 dbl | R*16 dbl |
+%60 "solo" {3 c4/8 d4 e4} {3 c4 d4 e4} {3 c4 d4 e4} {3 c4 d4 e4} |
+{3 c4/8 d4 e4} {3 c4 d4 e4} {3 c4 d4 e4} {3 c4 d4 e4} |
+{3 c4/8 d4 e4} {3 c4 d4 e4} {3 c4 d4 e4} {3 c4 d4 e4} |
+{3 c4/8 d4 e4} {3 c4 d4 e4} {3 c4 d4 e4} {3 c4 d4 e4} |
+%64 g3/16> g3/8.' r/8 g3' a3/16> a3/8.' r/8 g3' |
+g3/16> g3/8.' r/8 g3' a3/16> a3/8.' r/8 g3' |
+%66 e3/16> e3/8.' r/8 e3' f3/16> f3/8. r/8 e3' |
+g3/16> g3/8.' r/8 e3' d3/16> d3/8.' r/8 d3 re |
+%68 e3/1 fin |

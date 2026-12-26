@@ -1,0 +1,12 @@
+Fontes usadas nos PDFs de Sax Alto (sax_alto/altopdf.py):
+
+LivingNota.ttf        - símbolos musicais; é a Finale Jazz (MakeMusic) convertida para TrueType
+LivingTexto.ttf       - títulos, caixas e indicações; é a Finale Jazz Text (MakeMusic) convertida para TrueType
+                        Licença: SIL Open Font License 1.1 (FinaleJazz-OFL.txt). O nome mudou porque a licença
+                        não deixa usar "Finale" nem "Jazz" no nome de versões modificadas (sax_alto/mkfonts.py).
+LibreBaskerville.ttf  - alguns textos comuns; SIL OFL 1.1 (LibreBaskerville-OFL.txt)
+medidas_referencia.json - só as medidas (caixa e avanço) dos símbolos dos PDFs da banda, para deixar os
+                        símbolos daqui do mesmo tamanho. A fonte comercial desses PDFs não é usada nem copiada.
+
+"Sax Alto", "Banda Living" e subtítulos usam a Liberation Serif do sistema (equivalente à Times New Roman).
+Origem da Finale Jazz: https://makemusic.zendesk.com/hc/en-us/articles/1500013053461
