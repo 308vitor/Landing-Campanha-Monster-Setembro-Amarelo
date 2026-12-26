@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 from fractions import Fraction as Fr
 from concurrent.futures import ThreadPoolExecutor
 src,dst,pre=sys.argv[1],sys.argv[2],float(sys.argv[3]) if len(sys.argv)>3 else 0; SF='/usr/share/sounds/sf3/MuseScore_General_Full.sf3'; PPQ=480; SR=44100
-ST={'C':0,'D':2,'E':4,'F':5,'G':7,'A':9,'B':11}; KIT={'bd':36,'sn':38,'hh':42,'ho':46,'hf':44,'rd':51,'cr':49,'t1':50,'t2':47,'t3':43}
+ST={'C':0,'D':2,'E':4,'F':5,'G':7,'A':9,'B':11}; KIT={'F4':36,'C5':38,'G5':42,'D4':44,'F5':51,'A5':49,'E5':50,'D5':47,'A4':43}      # bateria: linha da pauta -> nota GM; G5 com bolinha é o chimbal aberto
 DIN={'pp':46,'p':58,'mp':68,'mf':80,'f':96,'ff':112}
 def eventos(part):
     div=1; tr=0; q0=Fr(0); ev=[]; din=[(Fr(-1),80)]; pend={}; seg=[]; txt=[]
@@ -24,7 +24,7 @@ def eventos(part):
             elif e.tag=='note':
                 g=e.find('grace') is not None; d=Fr(0) if g else Fr(int(e.findtext('duration')),div); ac=e.find('chord') is not None; on=ult if ac else t; ult=on; v=(e.findtext('staff'),e.findtext('voice'))
                 if e.find('rest') is None:
-                    p=e.find('pitch'); n=(ST[p.findtext('step')]+int(p.findtext('alter') or 0)+12*(int(p.findtext('octave'))+1)+tr) if p is not None else KIT[e.find('instrument').get('id').split('-')[1]]
+                    p=e.find('pitch'); n=(ST[p.findtext('step')]+int(p.findtext('alter') or 0)+12*(int(p.findtext('octave'))+1)+tr) if p is not None else KIT[e.findtext('unpitched/display-step')+e.findtext('unpitched/display-octave')]+4*(e.find('notations/technical/harmonic') is not None)
                     h=e.find('notehead'); T=[x.get('type') for x in e.findall('tie')]
                     if 'stop' in T and (v,n) in pend: z=pend.pop((v,n)); z['d']+=d
                     else:

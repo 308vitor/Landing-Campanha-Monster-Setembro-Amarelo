@@ -95,7 +95,7 @@ def ler(part,pauta=None):
                     if e.find('chord') is not None: nao('apojatura com mais de uma nota')
                     apo.append(h); continue
                 if e.find('chord') is not None:
-                    lista[-1].heads.append(h); lista[-1].aberto=lista[-1].aberto or e.find('notations/technical/open-string') is not None; continue
+                    lista[-1].heads.append(h); lista[-1].aberto=lista[-1].aberto or e.find('notations/technical/harmonic') is not None; continue
                 E=O(on=t/div,d=d/div,rest=r,type=e.findtext('type'),dots=len(e.findall('dot')),heads=[h] if h else [],beams={int(b.get('number')):b.text for b in e.findall('beam')},arts=[],
                     full=r and (e.find('rest').get('measure')=='yes' or len(minhas)==1))
                 tmod=e.find('time-modification')
@@ -116,7 +116,7 @@ def ler(part,pauta=None):
                             elif a.tag!='wavy-line': nao(a.tag)
                     elif c.tag=='technical':
                         for a in c:
-                            if a.tag=='open-string': E.aberto=True         # chimbal aberto: bolinha em cima
+                            if a.tag=='harmonic': E.aberto=True            # chimbal aberto: bolinha em cima
                             else: nao(a.tag)
                     elif c.tag in('glissando','slide'): E['gl_'+c.get('type')]=True
                     elif c.tag!='tied': nao(c.tag)

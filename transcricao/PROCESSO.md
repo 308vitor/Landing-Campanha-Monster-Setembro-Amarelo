@@ -165,6 +165,20 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Áudio: `vs/base.py grade.musicxml pasta` toca a base com o fluidsynth, um arquivo por timbre. Serve também de prova: tocar o XML e comparar com a gravação,
   compasso por compasso, nota e ataque (se um semitom para o lado combina mais, algo está errado na escrita ou no áudio).
 
+### Como o Notion lê o arquivo
+Testado no aplicativo (Fender Notion 3.6, em português), abrindo, tocando e exportando de volta.
+- **Instrumento**: ele usa o primeiro `score-instrument` da parte e procura pelo nome traduzido ou pelo código universal do `instrument-sound`. O que não acha vira piano.
+  O programa GM é ignorado. Códigos que funcionam: `pluck.bass.electric`, `pluck.guitar.electric`, `keyboard.piano.electric`, `voice.vocals`, `drum.group.set`.
+- **Bateria**: um instrumento só, "Bateria". Com um instrumento por peça (o jeito do MuseScore) ele fica com o primeiro da lista e a pauta inteira toca com um som só.
+  A peça sai da linha e da cabeça da nota: fá4 bumbo, dó5 caixa, lá4 surdo, ré5 e mi5 tons; em x, ré4 chimbal no pé, sol5 chimbal, fá5 condução, lá5 ataque.
+  Chimbal aberto é o sol5 em x com `<technical><harmonic/>`, que ele desenha como bolinha. `open-string` ele ignora.
+- **"En Bb" depois do nome**: é a chave "Exibir Tom do Instrumento", ligada de fábrica em trompete e sax. O MusicXML não alcança essa chave.
+- **Compasso de entrada**: escrito inteiro (pausas e depois as notas), em 4/4, com `number="0" implicit="yes"`. Mesmo assim ele conta esse compasso como 1. À mão: selecionar a pausa
+  do primeiro compasso, botão direito, "Compasso 1", "Escolher Compasso" (é a tradução dele para "Pickup Measure").
+- Por isso a entrega leva também o documento nativo `.notion`, salvo pelo próprio aplicativo, já com o compasso de entrada marcado, os nomes sem tom e a fonte Jazz.
+- **Som**: os timbres são baixados à parte (ícone azul ao lado do instrumento, em Configuração de Partitura). Sem o timbre, o instrumento toca como piano.
+- Prova da bateria: exportar MIDI do aplicativo e comparar golpe por golpe com a partitura.
+
 ### Voz (melodia cantada)
 - Medir o canto na voz isolada com dois rastreadores de altura diferentes (pYIN e CREPE). Só vale a nota em que os dois concordam; onde discordam, olhar o espectro ampliado.
 - O canto chega um pouco depois do tempo e escorrega para dentro da nota. Escrever a nota em que ele para; o escorregão vira semicolcheia ligada só quando fica parado por mais ou menos 1/6 de tempo.

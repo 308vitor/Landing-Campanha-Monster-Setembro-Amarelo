@@ -76,7 +76,7 @@ CIFRAS = {'': 'major', 'm': 'minor', '7': 'dominant', '7M': 'major-seventh', 'm7
           '9': 'dominant-ninth', '7(9)': 'dominant-ninth', '7M(9)': 'major-ninth', 'm7(9)': 'minor-ninth', '13': 'dominant-13th', '7(13)': 'dominant-13th',
           'm7(b5)': 'half-diminished', 'º': 'diminished', 'º7': 'diminished-seventh', '+': 'augmented', '7(#5)': 'augmented-seventh',
           'm(7M)': 'major-minor', 'sus4': 'suspended-fourth', '4': 'suspended-fourth', '7(11)': 'dominant-11th', 'm7(11)': 'minor-11th'}
-# bateria: linha da pauta (como na clave de sol), cabeça, nota do General MIDI e nome da peça
+# bateria: linha da pauta (como na clave de sol), cabeça, nota do General MIDI e nome da peça. São as posições do kit do Notion.
 PERC = {'bd': ('F', 4, None, 36, 'Bumbo'), 'sn': ('C', 5, None, 38, 'Caixa'), 'hh': ('G', 5, 'x', 42, 'Chimbal fechado'), 'ho': ('G', 5, 'x', 46, 'Chimbal aberto'),
         'hf': ('D', 4, 'x', 44, 'Chimbal no pé'), 'rd': ('F', 5, 'x', 51, 'Prato de condução'), 'cr': ('A', 5, 'x', 49, 'Prato de ataque'),
         't1': ('E', 5, None, 50, 'Tom agudo'), 't2': ('D', 5, None, 47, 'Tom médio'), 't3': ('A', 4, None, 43, 'Surdo')}
@@ -436,23 +436,20 @@ def emit(head, parts, built):
       '<page-margins type="both"><left-margin>112</left-margin><right-margin>112</right-margin>'
       '<top-margin>135</top-margin><bottom-margin>112</bottom-margin></page-margins></page-layout></defaults>')
     w('  <part-list>')
-    # Notion reconhece o instrumento pelo instrument-sound (como nos próprios exports dele);
-    # sem midi-program, para não trocar o nome por "Sax Tenor en Bb".
-    sounds = {'sax alto': 'Sax alto (orq.)', 'sax': 'Sax tenor (Jazz)', 'trompete': 'Trompete', 'trombone': 'Trombone', 'flauta': 'Flauta',
-              'piano': 'Piano elétrico', 'guitarra': 'Guitarra elétrica', 'baixo': 'Baixo elétrico', 'voz': 'Voz'}
-    progs = {'Piano elétrico': 5, 'Guitarra elétrica': 28, 'Baixo elétrico': 34, 'Voz': 54}   # na base o programa GM ajuda a achar o timbre
+    # O Notion acha o instrumento pelo instrument-name traduzido ou pelo código universal do instrument-sound; o que ele
+    # não acha vira piano ("Baixo elétrico" virava). Nos metais vale o nome dele; na base, o código. Programa GM ele ignora.
+    # O "En Bb" depois do nome é uma chave dele ("Exibir Tom do Instrumento") que o MusicXML não alcança: ver PROCESSO.md.
+    sounds = {'sax alto': ('Sax alto (orq.)',) * 2, 'sax': ('Sax tenor (Jazz)',) * 2, 'trompete': ('Trompete',) * 2, 'trombone': ('Trombone',) * 2,
+              'flauta': ('Flauta',) * 2, 'piano': ('Piano elétrico', 'keyboard.piano.electric'), 'guitarra': ('Guitarra elétrica', 'pluck.guitar.electric'),
+              'baixo': ('Baixo elétrico', 'pluck.bass.electric'), 'voz': ('Voz', 'voice.vocals')}
     for i, p in enumerate(parts, 1):
-        if p.perc:
-            usa = [k for k in PERC if any(q[5] == k for m in built[i - 1] for ev in m['events'] if ev.kind == 'note' for q in ev.pitches)]
-            w(f'    <score-part id="P{i}"><part-name>{escape(p.name)}</part-name>'
-              + ''.join(f'<score-instrument id="P{i}-{k}"><instrument-name>{escape(PERC[k][4])}</instrument-name></score-instrument>' for k in usa)
-              + ''.join(f'<midi-instrument id="P{i}-{k}"><midi-channel>10</midi-channel><midi-program>1</midi-program><midi-unpitched>{PERC[k][3] + 1}</midi-unpitched></midi-instrument>' for k in usa) + '</score-part>')
-            continue
-        snd = next((v for k, v in sounds.items() if k in p.name.lower()), p.name)
-        canal = i + (i >= 10)          # o 10 é o da bateria
+        # Bateria é um instrumento só, como o Notion exporta: a peça ele tira da linha e da cabeça da nota (PERC). Com um
+        # instrumento por peça ele ficava com o primeiro ("Bumbo") e a pauta inteira tocava com um som só.
+        nome, snd = ('Bateria', 'drum.group.set') if p.perc else next((v for k, v in sounds.items() if k in p.name.lower()), (p.name, p.name))
+        canal = 10 if p.perc else i + (i >= 10)          # o 10 é o da bateria
         w(f'    <score-part id="P{i}"><part-name>{escape(p.name)}</part-name>'
-          f'<score-instrument id="P{i}-I1"><instrument-name>{escape(snd)}</instrument-name><instrument-sound>{escape(snd)}</instrument-sound></score-instrument>'
-          f'<midi-instrument id="P{i}-I1"><midi-channel>{canal}</midi-channel>' + (f'<midi-program>{progs[snd]}</midi-program>' if snd in progs else '') + '</midi-instrument></score-part>')
+          f'<score-instrument id="P{i}-I1"><instrument-name>{escape(nome)}</instrument-name><instrument-sound>{escape(snd)}</instrument-sound></score-instrument>'
+          f'<midi-instrument id="P{i}-I1"><midi-channel>{canal}</midi-channel></midi-instrument></score-part>')
     w('  </part-list>')
     for i, (p, ms) in enumerate(zip(parts, built), 1):
         w(f'  <part id="P{i}">')
@@ -558,8 +555,6 @@ def emit(head, parts, built):
                             s += '<tie type="stop"/>'
                         if pt is not None and pt[4]:
                             s += '<tie type="start"/>'
-                        if pt is not None and pt[5]:
-                            s += f'<instrument id="P{i}-{pt[5]}"/>'
                         s += f'<voice>{getattr(ev, "voice", 1)}</voice><type>{ev.typ}</type>' + '<dot/>' * ev.dots
                         if pt is not None and pt[3]:
                             s += f'<accidental>{pt[3]}</accidental>'
@@ -580,7 +575,7 @@ def emit(head, parts, built):
                         if pt is not None and pt[4]:
                             nots.append('<tied type="start"/>')
                         if pt is not None and pt[5] == 'ho':
-                            nots.append('<technical><open-string/></technical>')
+                            nots.append('<technical><harmonic/></technical>')      # a bolinha que o Notion desenha e toca aberta; open-string ele ignora
                         if ci == 0:
                             for _ in range(ev.mods.get('slur_stop', 0)):
                                 nots.append('<slur type="stop" number="1"/>')
