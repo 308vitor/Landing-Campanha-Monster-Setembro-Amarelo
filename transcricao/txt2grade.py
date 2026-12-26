@@ -25,7 +25,8 @@ Cada parte começa com:
     @part Piano     | clef=G2 | clef2=F4 | key=3      duas pautas (mão esquerda depois de "&&")
     @part Bateria   | clef=P                          bateria: bd bumbo, sn caixa, hh chimbal fechado, ho aberto, hf no pé,
                                                       rd condução, cr ataque, t1 t2 t3 tons (agudo, médio, surdo)
-(key = armadura ESCRITA da parte; alturas sempre ESCRITAS, como aparecem no PDF)
+(key = armadura ESCRITA da parte; alturas sempre ESCRITAS, como aparecem no PDF; "| abrev=S. Ten." é o nome curto dos sistemas seguintes;
+ "| gliss=linha" troca o glissando com texto pela linha simples: no Notion a palavra "gliss." alarga o compasso inteiro da grade)
 
 Depois, compassos separados por "|". Linhas começando com # são comentários.
 Opcionalmente "%60" dentro de um compasso afirma que ele é o compasso 60 (checagem com o PDF).
@@ -73,7 +74,7 @@ STEPS = 'CDEFGAB'
 SHARP_ORDER = 'FCGDAEB'
 # sufixo da cifra -> tipo no MusicXML (o que aparece na folha é sempre o sufixo escrito, em "text")
 CIFRAS = {'': 'major', 'm': 'minor', '7': 'dominant', '7M': 'major-seventh', 'm7': 'minor-seventh', '6': 'major-sixth', 'm6': 'minor-sixth',
-          '9': 'dominant-ninth', '7(9)': 'dominant-ninth', '7M(9)': 'major-ninth', 'm7(9)': 'minor-ninth', '13': 'dominant-13th', '7(13)': 'dominant-13th',
+          '9': 'dominant-ninth', '7(9)': 'dominant-ninth', '7M(9)': 'major-ninth', 'm7(9)': 'minor-ninth', 'm7(9,11)': 'minor-11th', '7(9,11)': 'dominant-11th', '7M(9,11)': 'major-11th', 'm7(9,11,13)': 'minor-13th', '13': 'dominant-13th', '7(13)': 'dominant-13th',
           'm7(b5)': 'half-diminished', 'º': 'diminished', 'º7': 'diminished-seventh', '+': 'augmented', '7(#5)': 'augmented-seventh',
           'm(7M)': 'major-minor', 'sus4': 'suspended-fourth', '4': 'suspended-fourth', '7(11)': 'dominant-11th', 'm7(11)': 'minor-11th'}
 # bateria: linha da pauta (como na clave de sol), cabeça, nota do General MIDI e nome da peça. São as posições do kit do Notion.
@@ -121,6 +122,8 @@ class Part:
         self.name = bits[0]
         self.clef = 'G2'
         self.clef2 = None
+        self.abrev = None
+        self.gliss = 'glissando'
         self.key = 0
         self.transpose = None
         for b in bits[1:]:
@@ -129,12 +132,27 @@ class Part:
                 self.clef = v
             elif k == 'clef2':
                 self.clef2 = v
+            elif k == 'abrev':
+                self.abrev = v
+            elif k == 'gliss':
+                self.gliss = {'linha': 'slide', 'texto': 'glissando'}[v]
             elif k == 'key':
                 self.key = int(v)
             elif k == 'transpose':
                 self.transpose = tuple(int(x) for x in v.split(','))
         self.perc = self.clef == 'P'
         self.raw = []
+
+
+def ordem_pautas(evs):
+    """Para o Notion, o "8va" vale para tudo o que vem depois dele no arquivo, até na outra pauta: se a linha fica aberta
+    no fim do compasso, a mão esquerda vai escrita antes da direita (o MusicXML aceita as duas ordens)."""
+    i2 = next((i for i, e in enumerate(evs) if e.kind != 'backup' and getattr(e, 'staff', 1) == 2), None)
+    if i2 is None:
+        return evs
+    b = max(i for i in range(i2) if evs[i].kind == 'backup')
+    linha = [e.text for e in evs[:b] if e.kind == 'oitava']
+    return evs[b + 1:] + [evs[b]] + evs[:b] if linha and linha[-1] == 'down' else evs
 
 
 def parse(path):
@@ -257,7 +275,7 @@ def build_part(p, head):
             elif dots:
                 lastdur = (lastdur[0], len(dots))
             if ptxt == 'R':
-                events.append(Ev(kind='note', rest=True, mrest=True, pitches=[], grace=False, mods={}, tuplet=None))
+                events.append(Ev(kind='note', rest=True, mrest=True, pitches=[], grace=False, mods={'fermata': True} if 'F' in mods else {}, tuplet=None))      # RF: pausa do compasso com fermata
                 ligadas[voz] = {}
                 continue
             base, dd = dur_of(lastdur[0], lastdur[1])
@@ -447,7 +465,7 @@ def emit(head, parts, built):
         # instrumento por peça ele ficava com o primeiro ("Bumbo") e a pauta inteira tocava com um som só.
         nome, snd = ('Bateria', 'drum.group.set') if p.perc else next((v for k, v in sounds.items() if k in p.name.lower()), (p.name, p.name))
         canal = 10 if p.perc else i + (i >= 10)          # o 10 é o da bateria
-        w(f'    <score-part id="P{i}"><part-name>{escape(p.name)}</part-name>'
+        w(f'    <score-part id="P{i}"><part-name>{escape(p.name)}</part-name>' + (f'<part-abbreviation>{escape(p.abrev)}</part-abbreviation>' if p.abrev else '') +
           f'<score-instrument id="P{i}-I1"><instrument-name>{escape(nome)}</instrument-name><instrument-sound>{escape(snd)}</instrument-sound></score-instrument>'
           f'<midi-instrument id="P{i}-I1"><midi-channel>{canal}</midi-channel></midi-instrument></score-part>')
     w('  </part-list>')
@@ -457,7 +475,8 @@ def emit(head, parts, built):
         start = int(head.get('start', 1))
         for n, m in enumerate(ms, start):
             ts = m['ts']
-            beat = Fr(4, ts[1]) * (3 if ts[1] == 8 and ts[0] % 3 == 0 else 1)
+            # tempo das barras de colcheia: 6/8, 9/8 e 12/8 em semínima pontuada; 5/8 e 7/8 de duas em duas (2+2+1)
+            beat = Fr(4, ts[1]) if ts[1] != 8 else Fr(3, 2) if ts[0] % 3 == 0 else Fr(1)
             beam_groups(m, beat, head.get('beams') == 'half' and ts == (4, 4))
             w(f'    <!-- Part {i} | Measure {n} -->')
             w(f'    <measure number="{n}"' + (' implicit="yes"' if n == 0 or (n == start and head.get('pickup')) else '') + '>')
@@ -493,7 +512,7 @@ def emit(head, parts, built):
                 w('      ' + s + '</barline>')
             mdur = Fr(ts[0] * 4, ts[1])
             anda = Fr(0)
-            for ev in m['events']:
+            for ev in ordem_pautas(m['events']) if p.clef2 else m['events']:
                 pauta = f'<staff>{getattr(ev, "staff", 1)}</staff>' if p.clef2 else ''
                 nv = m.get('nvoices', {}).get(getattr(ev, 'staff', 1), 1)
                 if ev.kind == 'backup':
@@ -531,7 +550,8 @@ def emit(head, parts, built):
                         w(f'      <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{ev.text}</per-minute></metronome></direction-type>{pauta}<sound tempo="{ev.text}"/></direction>')
                 elif ev.kind == 'note':
                     if ev.mrest:
-                        w(f'      <note><rest measure="yes"/><duration>{int(mdur * divs)}</duration><voice>{getattr(ev, "voice", 1)}</voice>{pauta}</note>')
+                        w(f'      <note><rest measure="yes"/><duration>{int(mdur * divs)}</duration><voice>{getattr(ev, "voice", 1)}</voice>{pauta}'
+                          + ('<notations><fermata type="upright"/></notations>' if ev.mods.get('fermata') else '') + '</note>')
                         anda += mdur
                         continue
                     if not ev.grace: anda += ev.dur
@@ -586,9 +606,9 @@ def emit(head, parts, built):
                             if getattr(ev, 'tup_stop', False):
                                 nots.append('<tuplet type="stop"/>')
                             if getattr(ev, 'gliss_to', False):
-                                nots.append('<glissando type="stop" line-type="solid"/>')
+                                nots.append(f'<{p.gliss} type="stop" line-type="solid"/>')
                             if ev.mods.get('gliss'):
-                                nots.append('<glissando type="start" line-type="solid"/>')
+                                nots.append(f'<{p.gliss} type="start" line-type="solid"/>')
                             if ev.mods.get('fermata'):
                                 nots.append('<fermata type="upright"/>')
                             for k, tag in (('accent', 'accent'), ('staccato', 'staccato'), ('tenuto', 'tenuto'),

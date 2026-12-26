@@ -164,6 +164,16 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Cifra: sair do que o piano e o baixo tocam juntos. No solo a harmonia muda; não copiar a da estrofe.
 - Áudio: `vs/base.py grade.musicxml pasta` toca a base com o fluidsynth, um arquivo por timbre. Serve também de prova: tocar o XML e comparar com a gravação,
   compasso por compasso, nota e ataque (se um semitom para o lado combina mais, algo está errado na escrita ou no áudio).
+- Linhas escolhidas à mão: `--linhas "1,4,8,12/16,20"` (compasso que abre cada sistema; a barra `/` separa as páginas), em `partpdf.py` e em `gradepdf.py`.
+  Usar quando a música anda de 4 em 4: quatro compassos por linha, seção sempre abrindo linha e virada de página numa pausa comprida.
+- `RF` é pausa de compasso inteiro com fermata, para quem já parou enquanto a última nota de outro instrumento ainda soa. `T5/8` sai com as barras em 2+2+1.
+- Cifras com 11ª e 13ª valem no texto: `[Gm7(9,11)]`.
+- `| abrev=S. Ten.` é o nome curto nos sistemas seguintes. `| gliss=linha` escreve o glissando só com a linha (ver o Notion, abaixo).
+- Semicolcheia suingada: medir em que fração do tempo cai cada uma (por exemplo .30/.50/.79 em vez de .25/.50/.75), instrumento por instrumento.
+  Escrever semicolcheias normais com o aviso no começo ("semicolcheias levemente suingadas") e usar os valores medidos só no áudio.
+- Áudio de demonstração de música sem clique: andamento fixo, igual ao da partitura, com um compasso de contagem. Do disco vêm o suingue, o volume de cada seção,
+  a força de cada golpe da bateria e o equilíbrio entre graves e agudos; as notas vêm só do MusicXML.
+  Provas: altura de cada nota no áudio pronto e semelhança por compasso com a gravação, contra a semelhança com compassos trocados.
 
 ### Como o Notion lê o arquivo
 Testado no aplicativo (Fender Notion 3.6, em português), abrindo, tocando e exportando de volta.
@@ -178,6 +188,17 @@ Testado no aplicativo (Fender Notion 3.6, em português), abrindo, tocando e exp
 - Por isso a entrega leva também o documento nativo `.notion`, salvo pelo próprio aplicativo, já com o compasso de entrada marcado, os nomes sem tom e a fonte Jazz.
 - **Som**: os timbres são baixados à parte (ícone azul ao lado do instrumento, em Configuração de Partitura). Sem o timbre, o instrumento toca como piano.
 - Prova da bateria: exportar MIDI do aplicativo e comparar golpe por golpe com a partitura.
+- **Glissando**: `<glissando>` sai com a palavra "gliss." e o Notion alarga o compasso para caber, em todas as pautas da grade. `<slide>` sai só com a linha e não mexe no espaço: `| gliss=linha`.
+- **Bateria prolongada**: ele perde a ligadura nas notas da bateria. No golpe final, escrever "deixar soar" e `RF` no compasso seguinte.
+- **8va que fica aberta** vaza para a mão esquerda do piano; o `txt2grade.py` já escreve a mão esquerda antes quando isso acontece.
+- **Dois textos no mesmo tempo** ficam um por cima do outro: juntar num só.
+- **Cifras**: ele desenha pelo tipo do acorde. Gm7(9,11) aparece como Gm11 e Gm7(9) como Gm9; são os mesmos acordes.
+- **Página**: fonte, tamanho, margens e quebras não passam pelo MusicXML; são postas no aplicativo e só ficam no `.notion`.
+  Receita: fonte Jazz, limite de 4 compassos por sistema e, no compasso que abre a primeira seção, botão direito, "Compasso N", "Forçar Novo Sistema": daí em diante as seções caem sozinhas no começo da linha.
+  Se o último compasso sobra numa linha só dele, "Vincular Ao Próximo Compasso" no penúltimo traz os dois para a mesma linha.
+- **Nome do arquivo exportado**: ele corta no primeiro ponto ("Mr. X" vira "Mr"), então o nome do arquivo não leva ponto; o título na folha pode levar.
+  Exportar com o mesmo nome do documento aberto não faz nada, e se já existe um arquivo com aquele nome ele grava "nome(2)", que fica guardado dentro do documento. Apagar a versão antiga antes.
+- Prova do `.notion`: abrir de novo, exportar MusicXML e MIDI e comparar nota por nota com a partitura, junto com os nomes, as armaduras e o som de cada peça da bateria.
 
 ### Voz (melodia cantada)
 - Medir o canto na voz isolada com dois rastreadores de altura diferentes (pYIN e CREPE). Só vale a nota em que os dois concordam; onde discordam, olhar o espectro ampliado.

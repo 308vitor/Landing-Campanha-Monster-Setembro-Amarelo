@@ -13,7 +13,7 @@ PAUSA={'whole':0xE4E3,'half':0xE4E4,'quarter':0xE4E5,'eighth':0xE4E6,'16th':0xE4
 ART={'staccato':(0xE4A2,0xE4A3),'accent':(0xE4A0,0xE4A1),'tenuto':(0xE4A4,0xE4A5),'strong-accent':(0xE4AC,0xE4AD),'harmonic':(0xE614,),'falloff':(0xE5D7,0xE5D9),'doit':(0xE5D4,),'fermata':(0xE4C0,),'trill-mark':(0xE566,)}
 DIN={'sf':0xE536,'sfz':0xE539,'mf':0xE52D,'mp':0xE52C,'f':0xE522,'p':0xE520,'ff':0xE52F,'fp':0xE534,'pp':0xE52B}
 BAND={0xE240:1,0xE241:1,0xE242:2,0xE243:2}; NB={'eighth':1,'16th':2,'32nd':3}
-ABAIXO=set(DIN.values()); ACIMA={0xE614,0xE566,0xE4C0}
+ARTS={c for v in ART.values() for c in v}; ABAIXO=set(DIN.values()); ACIMA={0xE614,0xE566,0xE4C0}
 erros=[]; feito=C()
 def erro(*a): erros.append(' '.join(map(str,a)))
 # ---------------------------------------------------------------- MusicXML
@@ -21,7 +21,7 @@ def ler(r):
     """pautas: nome e, por compasso, notas, pausas, apojaturas, sinais, cifras"""
     P=[]; info=[]
     for sp,part in zip(r.iter('score-part'),r.findall('part')):
-        n=int(part.findtext('.//staves') or 1); clef={}; div=1; tm=(4,4); oit=0; base=len(P); P+=[dict(nome=sp.findtext('part-name')+(f' (pauta {j+1})' if n>1 else ''),comp=[],dinac=False) for j in range(n)]; aberta=[0]*n
+        n=int(part.findtext('.//staves') or 1); clef={}; div=1; tm=(4,4); oit=C(); base=len(P); P+=[dict(nome=sp.findtext('part-name')+(f' (pauta {j+1})' if n>1 else ''),comp=[],dinac=False) for j in range(n)]; aberta=[0]*n
         for mi,m in enumerate(part.findall('measure')):
             t=0; cs=[dict(notas=[],pausas=[],apo=[],sinais=C(),cif=[],din=C(),slur=0,gapo=0,vem=aberta[j]) for j in range(n)]; vz={}      # vem: ligaduras de expressão que já vêm abertas do compasso anterior
             for j in range(n): P[base+j]['comp'].append(cs[j])
@@ -39,22 +39,22 @@ def ler(r):
                 elif e.tag=='direction':
                     for d in e.iter('dynamics'): cs[p]['din'][d[0].tag]+=1; P[base+p]['dinac']|=e.get('placement')=='above'
                     o=e.find('direction-type/octave-shift')
-                    if o is not None: oit=-7 if o.get('type')=='down' else 0
+                    if o is not None: oit[p]=-7 if o.get('type')=='down' else 0
                 elif e.tag=='note':
                     g=e.find('grace') is not None; d=0 if g else int(e.findtext('duration')); ac=e.find('chord') is not None; on=Fr(t,div); v=e.findtext('voice')
                     if ac: on=ult
                     ult=on; vz.setdefault(p,[]); vz[p]+=[v]*(v not in vz[p]); c=cs[p]; ty=e.findtext('type')
-                    if e.find('rest') is not None: c['pausas'].append(dict(on=on,d=Fr(d,div),ty=ty,cheia=e.find('rest').get('measure')=='yes' or Fr(d,div)==Fr(tm[0]*4,tm[1]),pts=len(e.findall('dot')),v=v))
+                    if e.find('rest') is not None: c['pausas'].append(dict(on=on,d=Fr(d,div),ty=ty,cheia=e.find('rest').get('measure')=='yes' or Fr(d,div)==Fr(tm[0]*4,tm[1]),pts=len(e.findall('dot')),v=v)); c['sinais']['fermata']+=sum(1 for _ in e.iter('fermata'))
                     else:
                         q=e.find('pitch'); u=e.find('unpitched'); s,o=(q.findtext('step'),q.findtext('octave')) if u is None else (u.findtext('display-step'),u.findtext('display-octave'))
-                        k=int(o)*7+ST.index(s)-(18 if clef[p]=='F' else 30)+oit; h=e.find('notehead')
+                        k=int(o)*7+ST.index(s)-(18 if clef[p]=='F' else 30)+oit[p]; h=e.find('notehead')
                         z=dict(on=on,d=Fr(d,div),ty=ty,k=k,acc=e.findtext('accidental'),x=h is not None and h.text=='x',par=h is not None and h.get('parentheses')=='yes',pts=len(e.findall('dot')),v=v,ac=ac,
                                ini=any(x.get('type')=='start' for x in e.findall('tie')),fim=any(x.get('type')=='stop' for x in e.findall('tie')),barras=[b.text for b in e.findall('beam')],mi=mi)
                         if g: c['gapo']+=not c['apo'] or not apo_; c['apo'].append(z)
                         else: c['notas'].append(z)
                         apo_=g
                         for a in ART: c['sinais'][a]+=sum(1 for _ in e.iter(a))
-                        q=[x.get('type') for x in e.iter('slur')]; c['slur']+=q.count('start'); aberta[p]+=q.count('start')-q.count('stop')
+                        q=[x.get('type') for x in e.iter('slur')]; c['slur']+=0 if g else q.count('start'); aberta[p]+=q.count('start')-q.count('stop')
                     if not ac: t+=d
             for j in range(n):
                 c=cs[j]; c['vozes']=vz.get(j,[]); c['R']=not c['notas'] and len(c['pausas'])==1 and c['pausas'][0]['cheia']
@@ -82,12 +82,16 @@ def main():
                 elif c.get('fill') and c.get('stroke') and len(cam)==4 and [q[0] for q in cam]==['m','c','c','h']: ARC.append(dict(a=cam[0][1],b=cam[1][3],u=0))
                 elif c.get('fill') and abs(w-h)<.1 and .07*S<w<.14*S: PT.append(dict(x=(c['x0']+c['x1'])/2,y=(c['top']+c['bottom'])/2,z=w,u=0))
             inv=lambda y:y      # pdfplumber já devolve os caminhos com y para baixo
+            CB=[g for g in G if g['c'] in HD|PAUSAS and g['z']>=.7*S]
+            for g in G:
+                g['yr']=g['y']
+                if g['c'] in ARTS: g['yr']=min([h for h in CB if abs(h['x']-g['x'])<.75*S],key=lambda h:abs(h['y']-g['y']),default=g)['y']
             for si in range(0,len(T),np):
                 sis=T[si:si+np]; top0,bot0,x0=sis[0]
                 bx=sorted({round(x,1) for x,a,b,w in V if abs(a-top0)<.3 and abs(b-bot0)<.3 and .055*S<w and x>x0+1.2*S}); ed=[]
                 for b in bx:
                     if not ed or b-ed[-1]>.5*S: ed.append(b)
-                num=''.join(q['text'] for q in sorted([q for q in pg.chars if ord(q['text'][0])<0xE000 and q['text'].isdigit() and x0<=q['x0']<x0+1.4*S and top0-1.6*S<H-q['matrix'][5]<top0-.5*S],key=lambda q:q['x0']))
+                nd=sorted([q for q in pg.chars if ord(q['text'][0])<0xE000 and q['text'].isdigit() and x0<=q['x0']<x0+1.4*S and top0-1.6*S<H-q['matrix'][5]<top0-.5*S],key=lambda q:q['x0']); num=''.join(q['text'] for q in nd if abs(q['size']-nd[0]['size'])<.05)      # o número da caixa da seção (A2) tem outro tamanho
                 if feito_c and num!=str(feito_c+(0 if ana else 1)): erro(f'pág {pi}: número de compasso {num!r}, esperado {feito_c+(0 if ana else 1)}')
                 y0=sis[0][0]-3.2*S if si==0 else (T[si-1][1]+sis[0][0])/2; y1=(sis[-1][1]+T[si+np][0])/2 if si+np<len(T) else sis[-1][1]+3.2*S
                 # apojatura fica à esquerda da nota; o cabeçalho (clave, armadura, fórmula) vai até o primeiro tempo
@@ -95,7 +99,7 @@ def main():
                 d0,d1=sis[0][1],pro                    # onde fica a dinâmica do sistema; na parte cantada ela vai em cima da pauta
                 if P[0]['dinac']: d0,d1=(ant,sis[0][0]) if np==1 else ((ant+top0)/2 if si else 0,(sis[-1][1]+pro)/2)
                 for b in ed:
-                    dentro=[g for g in G if prev<g['x']<b and (y0<g['y']<y1 if g['c'] not in ABAIXO|ACIMA else d0<g['y']<d1 if g['c'] in ABAIXO else ant<g['y']<sis[-1][0])]
+                    dentro=[g for g in G if prev<g['x']<b and (y0<g['yr']<y1 if g['c'] not in ABAIXO|(ACIMA-ARTS) else d0<g['y']<d1 if g['c'] in ABAIXO else ant<g['y']<sis[-1][0])]
                     h=[z for z in GR if prev<(z[0]+z[1])/2<b and abs(z[2]-(top0+bot0)/2)<1]
                     if h:
                         n=int(''.join(str(g['c']-0xE080) for g in sorted(dentro,key=lambda g:g['x']) if 0xE080<=g['c']<=0xE089 and g['y']<top0))
@@ -103,7 +107,7 @@ def main():
                             if not all(p['comp'][feito_c+q]['R'] for p in P): erro(f'c{feito_c+q+(not ana)}: pausa longa em cima de compasso com notas')
                         feito_c+=n; feito['pausa longa']+=n; prev=b; continue
                     if not any(g['c'] in HD|PAUSAS for g in dentro): continue      # começo de ritornelo
-                    compasso(P,feito_c,feito_c+(not ana),sis,dentro,prev,b,S,hs,V,BL,PT,feito_c==ini,y0,y1); feito_c+=1; prev=b
+                    compasso(P,feito_c,feito_c+(not ana),sis,dentro,prev,b,S,hs,V,BL,PT,feito_c==ini,y0,y1,[g for g in G if g['c'] in BAND]); feito_c+=1; prev=b
                 ligaduras(P,ini,feito_c,ARC,y0,y1,S,hs,ana,nc)
                 for a in ARC:
                     if y0<a['a'][1]<y1 and not a['u']: erro(f'pág {pi}: ligadura que não existe no XML em x={a["a"][0]:.0f} (c{ini+(not ana)}-{feito_c-1+(not ana)})')
@@ -111,7 +115,7 @@ def main():
                 for p in range(np):
                     quer=[s for c in P[p]['comp'][ini:feito_c] for _,s in c['cif']]
                     if not quer: continue
-                    ta=sis[p][0]; ac=(sis[p-1][1]+ta)/2 if p else ant if np==1 else y0
+                    ta=sis[p][0]; ac=sis[p-1][1] if p else ant
                     ch=sorted([q for q in pg.chars if ord(q['text'][0])<0xE000 and ac<H-q['matrix'][5]<ta and q['fontname'].split('+')[-1].startswith(('LiberationSerif-Bold','DejaVuSans'))],key=lambda q:q['x0'])
                     tem=''.join(q['text'] for q in ch).replace('♯','#').replace('♭','b')
                     if tem!=''.join(quer): erro(f'{P[p]["nome"]}: cifras do sistema c{ini+(not ana)}: {tem} | {"".join(quer)}')
@@ -120,7 +124,7 @@ def main():
     print(', '.join(f'{v} {k}' for k,v in sorted(feito.items(),key=lambda q:-q[1])))
     for e in erros[:40]: print('  ERRO',e)
     print(f'{nc} compassos, {np} pautas: {"TUDO IGUAL" if not erros else str(len(erros))+" diferenças"}'); sys.exit(bool(erros))
-def compasso(P,i,num,sis,dentro,xa,xb,S,hs,V,BL,PT,primeiro,y0,y1):
+def compasso(P,i,num,sis,dentro,xa,xb,S,hs,V,BL,PT,primeiro,y0,y1,BD):
     """casa os símbolos de um compasso com as notas; em cada pauta, a altura só vale se cair em linha ou espaço dela"""
     K=lambda p,y:(sis[p][1]-y)/hs; col={}; usados=[]
     def onde(p,k): return sis[p][1]-k*hs
@@ -192,7 +196,7 @@ def compasso(P,i,num,sis,dentro,xa,xb,S,hs,V,BL,PT,primeiro,y0,y1):
             if len(c['vozes'])>1: up=v==c['vozes'][0]; hst=[z for z in hst if (z[1]<onde(p,max(ks))-2*hs)==up]
             if not hst: erro(f'c{num} {q["nome"]}: nota sem haste no tempo {float(on)+1:g}'); continue
             z=min(hst,key=lambda z:abs((z[1]+z[2])/2-onde(p,(max(ks)+min(ks))/2))); up=onde(p,max(ks))-z[1]>z[2]-onde(p,min(ks)); ponta=z[1] if up else z[2]; feito['hastes']+=1
-            quer_=NB.get(ns[0]['ty'],0); fl=[g for g in G if g['c'] in BAND and abs(g['x']-z[0])<.08*S and abs(g['y']-ponta)<.6*S and (g['c'] in(0xE240,0xE242))==up]
+            quer_=NB.get(ns[0]['ty'],0); fl=[g for g in BD if g['c'] in BAND and abs(g['x']-z[0])<.08*S and abs(g['y']-ponta)<.6*S and (g['c'] in(0xE240,0xE242))==up]
             def y_em(b,x):
                 pts=b['p']; xs=[q[0] for q in pts]; a,c_=min(xs),max(xs)
                 e=[q[1] for q in pts if abs(q[0]-a)<.01]; f=[q[1] for q in pts if abs(q[0]-c_)<.01]; t=(x-a)/(c_-a); return sum(e)/len(e)*(1-t)+sum(f)/len(f)*t
@@ -225,12 +229,23 @@ def ligaduras(P,a,b,ARC,y0,y1,S,hs,ana,nc):
     A=[z for z in ARC if y0<z['a'][1]<y1]
     for p,q in enumerate(P):
         seq=[n for c in q['comp'][a:b] for n in c['notas'] if 'g' in n]; nx=0
+        pega=[]; de={}                             # ligaduras que saem: casamento de cada nota com um arco (acorde cheio tem arcos colados)
+        def casa(i,vi):
+            for z in sorted(pega[i][1],key=lambda z:abs(abs(z['a'][1]-pega[i][0]['g']['y'])-1.7*hs)):
+                if id(z) in vi: continue
+                vi.add(id(z))
+                if id(z) not in de or casa(de[id(z)][0],vi): de[id(z)]=(i,z); return True
+            return False
         for n in seq:
             if n['ini']:
                 m=next((z for z in seq if z['k']==n['k'] and z['v']==n['v'] and z['fim'] and (z['mi'],z['on'])>(n['mi'],n['on'])),None); y=n['g']['y']
                 c=[z for z in A if not z['u'] and n['g']['x']-.05*S<z['a'][0]<n['g']['x']+(1.25 if n['pts'] else .95)*S and .2*hs<abs(z['a'][1]-y)<2.1*hs and (m is None or (m['g']['x']-.95*S<z['b'][0]<m['g']['x']+.45*S and abs(z['b'][1]-m['g']['y'])<2.1*hs)) and (m is not None or z['b'][0]>560)]
-                if c: min(c,key=lambda z:abs(abs(z['a'][1]-y)-1.7*hs))['u']=1; feito['ligaduras']+=1
-                else: erro(f'c{n["mi"]+(not ana)} {q["nome"]}: ligadura da nota {n["k"]} não achada')
+                pega.append((n,c))
+        for i,(n,_) in enumerate(pega):
+            if casa(i,set()): feito['ligaduras']+=1
+            else: erro(f'c{n["mi"]+(not ana)} {q["nome"]}: ligadura da nota {n["k"]} não achada')
+        for _,z in de.values(): z['u']=1
+        for n in seq:
             if n['fim'] and not any(z['k']==n['k'] and z['v']==n['v'] and z['ini'] and (z['mi'],z['on'])<(n['mi'],n['on']) for z in seq):
                 if n['mi']!=a or n['on']!=0: erro(f'c{n["mi"]+(not ana)} {q["nome"]}: ligadura chega na nota {n["k"]} sem ter saído'); continue
                 c=[z for z in A if not z['u'] and n['g']['x']-1.5*S<z['a'][0]<n['g']['x'] and abs(z['b'][1]-n['g']['y'])<2.1*hs and z['b'][0]<n['g']['x']+.3*S]

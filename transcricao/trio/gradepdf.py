@@ -32,7 +32,7 @@ def quebra(B,keys,S,X0s):
     q=[n]
     while q[-1]: q.append(D[q[-1]][1])
     q=q[::-1]; return list(zip(q,q[1:]))
-def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',banda='',titulo2=None):
+def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',banda='',titulo2=None,mao=None):
     nomes=[]; L=[]; pares=set()                     # pares: pauta de cima de cada parte com duas pautas
     for q,p in zip(r.iter('score-part'),r.findall('part')):
         if p.findtext('.//staves')=='2': pares.add(len(L)); L+=[P.ler(p,1),P.ler(p,2)]; nomes+=[q.findtext('part-name'),'']
@@ -43,7 +43,7 @@ def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',b
         for m in ms: m.box=m.bpm=None
     grupos=grupos or [np]; assert sum(grupos)==np; dono=[g for g,q in enumerate(grupos) for _ in range(q)]
     B=P.juntos([l[0] for l in L],S); keys=[l[2] for l in L]; ks=armaduras(B,keys)
-    zn=10.5*S/13.5 if S<15 else 11.5; za=zn*.88; X0s=[17+max(tw(n,zn,TIMES) for n in nomes)+.95*S,17+max(tw(abrev(n),za,TIMES) for n in nomes)+.95*S]; Q=quebra(B,keys,S,X0s); n=len(B[0])
+    zn=10.5*S/13.5 if S<15 else 11.5; za=zn*.88; X0s=[17+max(tw(n,zn,TIMES) for n in nomes)+.95*S,17+max(tw(abrev(n),za,TIMES) for n in nomes)+.95*S]; Q=P.a_mao(mao.replace('/',','),B[0],0)[0][1][0] if mao else quebra(B,keys,S,X0s); n=len(B[0])
     def desenha(si,tops,hps):
         a,b=Q[si]; P.X0=X0s[si>0]; out=[]; sy=[]; novos=[]; cab=[P.cabeca(k,a==0,B[0][a].left=='repeat',B[0][a].tm) for k in ks[a]]; cab=(max(c[0] for c in cab),max(c[1] for c in cab))
         for i in range(np):
@@ -67,6 +67,7 @@ def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',b
         est.append(hp); _,sy,hp=desenha(si,[1000*i for i in range(np)],hp); gaps=[]
         for u,v in zip(sy,sy[1:]):
             need=max([(a[3]-u.top)-(c[2]-v.top)+.22*S for a in u.ink for c in v.ink if min(a[1],c[1])-max(a[0],c[0])>-.15*S] or [0])
+            need=max([need]+[S-(c[2]-v.top)+.3*S for c in v.ink if c[4] in('cifra','txt','box','num','8va')]+[a[3]-u.top+(.2 if np>3 else 0)*S for a in u.ink if a[4] in DIN])      # cifra, texto e caixa não encostam nas linhas da pauta de cima; dinâmica, nas da de baixo
             perto=max([v.top-c[2] for c in v.ink if c[4] in('.','-','>','^')]+[a[3]-u.bot for a in u.ink if a[4] in('.','-','>','^')]+[0]); need=max(need,S+2*perto+.1*S); k=len(gaps)      # articulação sempre mais perto da pauta dela
             if np>7: need=max(need,max([a[3]-u.top for a in u.ink if a[4] in DIN] or [0])+.32*S)      # grade grande: dinâmica não encosta na pauta de baixo
             gaps.append(max((2.25 if dono[k]==dono[k+1] else 2.5)*S,need))
@@ -96,6 +97,7 @@ def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',b
                 for a in u.ink:
                     for c in v.ink:
                         if min(a[1],c[1])-max(a[0],c[0])>0 and a[3]+.08*S>c[2]: log.append(('ENCOSTA',pi+1,si-i+1,a[4],c[4]))
+            if any(c[4]=='cifra' and c[0]<P.X0 for s in sy for c in s.ink): log.append(('CIFRA FORA',pi+1,si-i+1))
             log.append((pi+1,si-i+1,f'c{B[0][Q[si][0]].i+1-ana}-{B[0][Q[si][1]-1].i+B[0][Q[si][1]-1].n-ana}',round(B[0][Q[si][0]].f,2))); y=tops[-1]+med[si][2]+SEP+3*un
         if pi==0:
             out+=P.cabecalho(titulo,titulo2,sub)+chars(rotulo,17.01,56.1,14.0,TIMES)
@@ -104,6 +106,6 @@ def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',b
         ops.append(out)
     P.write([O(W=P.W,H=P.H,S=S)]*len(ops),ops,saida,f'{titulo} - Grade','Grade',''); return log
 if __name__=='__main__':
-    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--S',type=float,default=13.5); ap.add_argument('--grupos',default=''); ap.add_argument('--rotulo',default='Grade transposta'); ap.add_argument('--banda',default=''); ap.add_argument('--titulo2',help='segunda música, embaixo da primeira')
+    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--S',type=float,default=13.5); ap.add_argument('--grupos',default=''); ap.add_argument('--rotulo',default='Grade transposta'); ap.add_argument('--banda',default=''); ap.add_argument('--titulo2',help='segunda música, embaixo da primeira'); ap.add_argument('--linhas',help='quebras à mão: compasso que abre cada sistema (1,4,8,12)')
     a=ap.parse_args()
-    for l in fazer(ET.parse(a.src).getroot(),a.titulo,a.dst,a.S,a.subtitulo,[int(x) for x in a.grupos.split(',')] if a.grupos else None,a.rotulo,a.banda,a.titulo2): print('   ',*l)
+    for l in fazer(ET.parse(a.src).getroot(),a.titulo,a.dst,a.S,a.subtitulo,[int(x) for x in a.grupos.split(',')] if a.grupos else None,a.rotulo,a.banda,a.titulo2,a.linhas): print('   ',*l)
