@@ -11,14 +11,14 @@ AQUI=os.path.dirname(os.path.abspath(__file__)); SA=os.path.join(os.path.dirname
 _c=os.getcwd(); sys.path.insert(0,SA); os.chdir(SA)
 from glyphs import MAP
 MAP.update({'tr':0xE566,'~tr':0xEAA4,'queda':0xE5D9,'pp':0xE52B})      # trinado, linha ondulada, queda longa e pianíssimo
-MAP.update({'xis':0xE0A9,'(n':0xE0F5,')n':0xE0F6,'aberto':0xE614})      # cabeça em x, parênteses da nota-fantasma e chimbal aberto
+MAP.update({'xis':0xE0A9,'xaro':0xE0B3,'(n':0xE0F5,')n':0xE0F6,'aberto':0xE614})      # cabeça em x, x no círculo (aro da caixa), parênteses da nota-fantasma e chimbal aberto
 from altopdf import G,write,RISE,ACCX,KSP,SHARPK,FLATK,FONT,sgn,rule_art
 from score import O
 from reportlab.pdfbase import pdfmetrics
 os.chdir(_c)
 W,H=595.28,841.89; X0,X1=17.01,578.27
 STEPS='CDEFGAB'; ACCT={'sharp':'#','flat':'b','natural':'n','double-sharp':'x','flat-flat':'B'}
-HW={'œ':.336,'˙':.359,'w':.389,'xis':.293}
+HW={'œ':.336,'˙':.359,'w':.389,'xis':.293,'xaro':.316}
 WD={round(1/12,6):.56,.125:.62,round(1/6,6):.7,.25:.75,round(1/3,6):.86,.375:.88,.5:1.0,2/3:1.1,.75:1.12,1.0:1.3,1.5:1.45,2.0:1.6,3.0:1.75,4.0:2.1}
 U=.75; TEXTO='TTkJazzTextExtended'; TIMES='TimesNewRomanPSMT'
 def tw(t,size,font=TEXTO): f,k=FONT[font]; return pdfmetrics.stringWidth(t,f,size*k)
@@ -90,7 +90,7 @@ def ler(part,pauta=None):
                 if not r:
                     p=e.find('pitch'); u=e.find('unpitched'); s=p.findtext('step') if u is None else u.findtext('display-step'); k=(int(p.findtext('octave') if u is None else u.findtext('display-octave'))*7+STEPS.index(s))-(18 if clef=='F' else 30)+oit
                     h=O(k=k,al=int(p.findtext('alter') or 0) if u is None else 0,acc=ACCT.get(e.findtext('accidental')),ts=any(x.get('type')=='start' for x in e.findall('tie')),te=any(x.get('type')=='stop' for x in e.findall('tie'))); c=e.find('notehead')
-                    if c is not None: h.x=c.text=='x'; h.par=c.get('parentheses')=='yes'
+                    if c is not None: h.x={'x':'xis','circle-x':'xaro'}.get(c.text); h.par=c.get('parentheses')=='yes'
                 if g:
                     if e.find('chord') is not None: nao('apojatura com mais de uma nota')
                     h.liga=any(q.get('type')=='start' for q in e.findall('notations/slur')); apo.append(h); continue
@@ -231,8 +231,8 @@ def juntos(partes,S=None):
             else: b.append(O({**m,'kind':'R' if q else 'N','n':1,'ms':[m],'pausa':all(r)}))
     for b in B: livres(b)
     for bs in zip(*B):
-        colunas(bs,S); kw=max([kwid(b.key) for b in bs if b.key is not None] or [0])
-        for b in bs: b.kw=kw if b.key is not None else None
+        colunas(bs,S); kw=[kwid(b.key) for b in bs if b.key is not None]
+        for b in bs: b.kw=max(kw) if kw else None      # a pauta que não muda (bateria) também guarda o espaço, senão as barras dela saem do lugar
     return B
 def lados(ms,clef):
     """sentido das hastes decidido antes de medir as larguras: e.lado True/False quando há duas vozes (ou bateria), e as segundas de cada acorde"""
@@ -260,13 +260,14 @@ def cabeca(key,first,rs=False,tq=None):
     if rs and not first: return x,x+.65+.231+.23
     if first or tq: x+=(.55 if key>0 else .5 if key else -.06); return x,x+.4
     return x,x+(.2 if key else -.05)
+def troca(b): return b.key is not None or b.kw is not None      # compasso em que esta pauta, ou outra da grade, muda de armadura
 def kwb(b): return b.kw if b.kw is not None else kwid(b.key)      # grade: a armadura nova ocupa a mesma largura em todas as pautas
 DINS={'sf','ß','F','P','f','p','ƒ','Í','pp'}        # letras de dinâmica
 DBL=.1625; LL='light-light'; TQ=.6                 # espaço da nova fórmula de compasso
 def emenda(p,b):
     """espaço entre a barra de p e o começo da música em b, no meio do sistema"""
     g=.231+.23 if b.left=='repeat' else .1 if p.right=='repeat' else DBL if p.right==LL else 0
-    if b.key is not None: g+=.25+kwb(b)+.2
+    if troca(b): g+=.25+kwb(b)+.2
     return g+(TQ if b.tm else 0)
 def linhas(B,key0,S,L1s,nmax,outras=()):
     """quebra de sistemas e de páginas: larguras perto das suas, virada de página em pausa (outras = blocos das outras pautas da mesma parte)"""
@@ -386,9 +387,9 @@ def sistema(s,B,key,clef,tm,first,last,prox=None,cab=None):
         for k in(5,3): r=.0625*S; s.out.append(('dot',x+r,Y(k),r,s.i))
     def abre(x): bar(x,.2); bar(x+.231*S); pontos(x+.35*S)
     F=[larg(b,S) for b in B]; E=[0]+[emenda(p,b) for p,b in zip(B,B[1:])]
-    nk=prox.key if prox is not None else None; ult=B[-1].right
+    nk=prox.key if prox is not None else None; mk=prox is not None and troca(prox); ult=B[-1].right
     fim=.43 if last else .031+(DBL if ult==LL else 0)+(.1 if ult=='repeat' else 0)
-    if nk is not None: fim+=.25+kwb(prox)+.55
+    if mk: fim+=.25+kwb(prox)+.55
     nt=prox.tm if prox is not None else None
     if nt: fim+=TQ
     f=(tot-hend-fim-sum(E)-sum(a for a,_ in F))/sum(b for _,b in F)
@@ -415,7 +416,7 @@ def sistema(s,B,key,clef,tm,first,last,prox=None,cab=None):
                 bar(b.xr)
                 if b.right==LL: bar(b.xr+DBL*S)
             if nk is not None: armadura(s,nk,b.xr+((DBL if ult==LL else 0)+.25)*S,clef)
-            if nt: formula(nt,b.xr+((DBL if ult==LL else 0)+(.25+kwb(prox)+.55 if nk is not None else 0)+.2)*S)
+            if nt: formula(nt,b.xr+((DBL if ult==LL else 0)+(.25+kwb(prox)+.55 if mk else 0)+.2)*S)
         if b.kind=='H':
             a,c=b.xl+.53*S,xr-.48*S; y=s.bot-.5*S; s.l(a,y,c,y,.175*S)
             for q_ in(a,c): s.l(q_,y-.175*S,q_,y+.175*S,.075*S)
@@ -452,7 +453,7 @@ def voz(s,ev,outra,desl):
         forca=c[0].lado is not None; up=c[0].lado if forca else sentido(c); sg=1 if up else -1
         fora=lambda e: forca and (e.far>=6 if up else e.far<=2)      # haste que já sai da pauta: um pouco mais curta
         for e in c:
-            e.up=up; e.head='w' if e.type=='whole' else '˙' if e.type=='half' else 'xis' if all(h.x for h in e.heads) else 'œ'; hw=HW[e.head]*S; sw=.05*S
+            e.up=up; e.head='w' if e.type=='whole' else '˙' if e.type=='half' else ('xaro' if all(h.x=='xaro' for h in e.heads) else 'xis') if all(h.x for h in e.heads) else 'œ'; hw=HW[e.head]*S; sw=.05*S
             e.sx=e.x+(hw-sw/2 if up else sw/2); e.far=(max if up else min)(h.k for h in e.heads); e.near=(min if up else max)(h.k for h in e.heads)
         if c[0].type=='whole': pass
         elif len(c)==1:
@@ -488,14 +489,14 @@ def voz(s,ev,outra,desl):
         for e in c:
             if e.apo: apojatura(s,e)
             segundas(e,up); colac(e); w0=HW[e.head]; dir_=any(h.lado==1 for h in e.heads); esq_=.3*any(h.lado==-1 for h in e.heads)
-            if e.type!='whole': s.l(e.sx,Y(e.near+sg*(1.3 if next(h for h in e.heads if h.k==e.near).x else .45)),e.sx,Y(e.tip),.05*S)
+            if e.type!='whole': s.l(e.sx,Y(e.near+sg*(1.3 if next(h for h in e.heads if h.k==e.near).x=='xis' else .45)),e.sx,Y(e.tip),.05*S)
             led=set(); led2=set(); usado=set()
             for h in sorted(e.heads,key=lambda h:h.k%2==0):       # ponto de aumento sempre em espaço, um para cada nota
                 h.pt=next((q for q in((h.k,) if h.k%2 else (h.k+1,h.k-1)) if q not in usado),None); usado.add(h.pt)
             for h in e.heads:
-                h.xh=e.x+h.lado*(w0-.05)*S+((w0-HW['xis'])*S if h.x and up and e.head!='xis' else 0)
-                s.g('xis' if h.x else e.head,h.xh,Y(h.k),S)
-                if h.par: s.g('(n',h.xh-.13*S,Y(h.k),.8*S); s.g(')n',h.xh+(HW['xis'] if h.x else w0)*S+.05*S,Y(h.k),.8*S)
+                h.xh=e.x+h.lado*(w0-.05)*S+((w0-HW[h.x])*S if h.x and up and e.head!=h.x else 0)
+                s.g(h.x or e.head,h.xh,Y(h.k),S)
+                if h.par: s.g('(n',h.xh-.13*S,Y(h.k),.8*S); s.g(')n',h.xh+(HW[h.x] if h.x else w0)*S+.05*S,Y(h.k),.8*S)
                 for j in list(range(-2,h.k-1,-2))+list(range(10,h.k+1,2)): (led2 if h.lado else led).add(j)
                 if h.acc: s.g(h.acc,e.x-(ACCX[h.acc]+.27*h.ca+esq_+(.12 if h.par else 0))*S,Y(h.k),.95*S)      # acidentes a uma sexta ou menos: o de baixo vai para a esquerda
                 for d in range(e.dots if h.pt is not None else 0): r=.05*S; xx=e.x+HW[e.head]*S+(.1+.15*d)*S+(.13*S if up and len(c)==1 and e.type in('eighth','16th') else 0)+(.28*S if dir_ else 0)+(.16*S if h.par else 0); s.out.append(('dot',xx+r,Y(h.pt),r,s.i)); s.ink.append((xx,xx+2*r,Y(h.k+1),Y(h.k),'.'))

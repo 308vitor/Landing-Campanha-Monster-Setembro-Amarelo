@@ -81,6 +81,27 @@ CIFRAS = {'': 'major', 'm': 'minor', '7': 'dominant', '7M': 'major-seventh', 'm7
 PERC = {'bd': ('F', 4, None, 36, 'Bumbo'), 'sn': ('C', 5, None, 38, 'Caixa'), 'hh': ('G', 5, 'x', 42, 'Chimbal fechado'), 'ho': ('G', 5, 'x', 46, 'Chimbal aberto'),
         'hf': ('D', 4, 'x', 44, 'Chimbal no pé'), 'rd': ('F', 5, 'x', 51, 'Prato de condução'), 'cr': ('A', 5, 'x', 49, 'Prato de ataque'),
         't1': ('E', 5, None, 50, 'Tom agudo'), 't2': ('D', 5, None, 47, 'Tom médio'), 't3': ('A', 4, None, 43, 'Surdo')}
+def tipo_cifra(suf):
+    """tipo MusicXML de um sufixo de cifra. O Notion desenha a cifra pelo tipo (ignora o texto e os <degree>), então as tensões escolhem o tipo mais próximo."""
+    if suf in CIFRAS:
+        return CIFRAS[suf]
+    base, _, resto = suf.partition('(')
+    t = set(re.findall(r'[b#]?\d+', resto))
+    if 'sus' in base:
+        return 'suspended-fourth'
+    if base == 'm' and '7M' in resto:
+        return 'major-minor'
+    if base.startswith('7M'):
+        return 'major-ninth' if '9' in t else 'major-seventh'
+    if base.startswith('m7'):
+        return 'half-diminished' if 'b5' in t else 'minor-11th' if '11' in t else 'minor-ninth' if '9' in t else 'minor-seventh'
+    if base.startswith('m'):
+        return 'minor'
+    if base.startswith('7'):
+        return 'augmented-seventh' if t & {'#5', 'b13'} else 'dominant-13th' if '13' in t else 'dominant-11th' if '11' in t else 'dominant-ninth' if '9' in t else 'dominant'
+    return 'other'
+
+
 CIFRA_RE = re.compile(r'\[([A-G])(#|b)?([^\]]*?)(?:/([A-G])(#|b)?)?\]')
 
 
@@ -520,7 +541,7 @@ def emit(head, parts, built):
                 elif ev.kind == 'harm':
                     fund, ac, suf, bx, bac = ev.cifra
                     alt = lambda q, tag: f'<{tag}>{1 if q == "#" else -1}</{tag}>' if q else ''
-                    tipo = CIFRAS.get(suf) or ('suspended-fourth' if 'sus' in suf else 'major-minor' if suf.startswith('m(7M') else 'minor-seventh' if suf.startswith('m7') else 'minor' if suf.startswith('m') else 'dominant' if suf.startswith('7') and not suf.startswith('7M') else 'major-seventh' if suf.startswith('7M') else 'other')
+                    tipo = tipo_cifra(suf)
                     w(f'      <harmony><root><root-step>{fund}</root-step>{alt(ac, "root-alter")}</root>'
                       f'<kind text="{escape(suf.replace("b", "♭").replace("#", "♯"))}">{tipo}</kind>'
                       + (f'<bass><bass-step>{bx}</bass-step>{alt(bac, "bass-alter")}</bass>' if bx else '') + pauta + '</harmony>')
@@ -583,6 +604,8 @@ def emit(head, parts, built):
                         if (nv > 1 or p.perc) and pt is not None:
                             s += '<stem>' + ('up' if getattr(ev, 'voice', 1) in (1, 5) else 'down') + '</stem>'
                         cab = 'x' if ev.mods.get('X') or (pt is not None and pt[5] and PERC[pt[5]][2]) else None
+                        if pt is not None and pt[5] == 'sn' and ev.mods.get('X'):
+                            cab = 'circle-x'      # toque no aro da caixa: é a cabeça que o Notion toca como aro (o x simples em C5 ele não reconhece)
                         if pt is not None and (cab or ev.mods.get('fantasma')):
                             s += '<notehead' + (' parentheses="yes"' if ev.mods.get('fantasma') else '') + f'>{cab or "normal"}</notehead>'
                         s += pauta

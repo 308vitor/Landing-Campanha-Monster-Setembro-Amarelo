@@ -20,7 +20,7 @@ def quebra(B,keys,S,X0s):
         if i not in D: continue
         tot=(P.X1-X0s[i>0])/S; hend=max(P.cabeca(k,i==0,A[i].left=='repeat',A[i].tm)[1] for k in ks[i])
         for j in range(i+1,n+1):
-            fim=.43 if j==n else .031+(DBL if A[j-1].right==LL else 0)+(TQ if A[j].tm else 0)+(.25+P.kwb(A[j])+.55 if A[j].key is not None else 0)
+            fim=.43 if j==n else .031+(DBL if A[j-1].right==LL else 0)+(TQ if A[j].tm else 0)+(.25+P.kwb(A[j])+.55 if P.troca(A[j]) else 0)
             f=(tot-hend-fim-sum(E[i+1:j])-sum(b.F[0] for b in A[i:j]))/sum(b.F[1] for b in A[i:j])
             if f<.88 and j>i+1: break
             c=1.2+(math.log(max(f,.3)/1.15)*4)**2

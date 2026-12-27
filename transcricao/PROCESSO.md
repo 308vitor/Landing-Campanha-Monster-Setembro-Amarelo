@@ -147,10 +147,16 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Frase repetida na música: ler cada vez separada e só depois comparar; as diferenças que sobram são do arranjo.
 - Dinâmica e articulação também são medidas: volume do trecho, força do ataque e quanto a nota soa em relação à figura escrita.
 - Redução para trio: trompete na linha de cima, tenor na melodia do bloco e trombone na segunda voz. Um baixo sozinho no trombone esvazia o acorde.
+- Música cantada tocada só por instrumentos: a melodia sai da voz isolada (ver Voz, abaixo) e vai para um sopro; na volta, trocar de instrumento. Com o tenor, conferir a região:
+  oitava abaixo deixa o canto quente e o naipe por cima; oitava acima, com a flauta uma oitava além, serve para a última vez.
+  Quem não está com a melodia toca as linhas de sopro do disco. Resposta nova só onde o disco deixa espaço, com o motivo da própria música, e dizer na entrega quais compassos são do disco e quais são novos.
 
 ### Base (piano, guitarra, baixo e bateria) e grade da banda inteira
 - Texto: `clef2=F4` abre a segunda pauta do piano e `&&` separa as mãos; `&` separa duas vozes na mesma pauta; `clef=P` é bateria
   (`bd sn hh ho hf rd cr t1 t2 t3`); `X` é cabeça em x (nota abafada) e `G` é nota-fantasma, entre parênteses. Guitarra e baixo levam `transpose=0,0,-1`.
+- Batida no aro (cross-stick): `sn/16X`; junto com o chimbal, `<sn hh>/8X`. Sai com a cabeça de círculo com x, que o Notion toca como aro.
+- Troca de tom no meio da música: `K4`, `K-5` em cada parte, com a armadura escrita daquela parte. No PDF o aviso no fim da linha ocupa o mesmo espaço em todas as pautas,
+  também na da bateria, que não tem armadura. Sem isso as barras da bateria saem do lugar.
 - PDF: `trio/partpdf.py` faz a parte de piano (chave, duas pautas alinhadas), acorde com segunda e acidentes em colunas, ponto por nota,
   ligadura por nota do acorde e bateria a duas vozes. `trio/gradepdf.py ... --S 10.4 --grupos 2,5,1,2,1,1` faz a grade completa: 12 pautas, dois sistemas por página.
 - Tamanhos que deram certo em A4: piano `--S 17 --nmax 7`, bateria `--S 18 --nmax 11`, baixo e guitarra `--S 20`.
@@ -182,6 +188,7 @@ Testado no aplicativo (Fender Notion 3.6, em português), abrindo, tocando e exp
 - **Bateria**: um instrumento só, "Bateria". Com um instrumento por peça (o jeito do MuseScore) ele fica com o primeiro da lista e a pauta inteira toca com um som só.
   A peça sai da linha e da cabeça da nota: fá4 bumbo, dó5 caixa, lá4 surdo, ré5 e mi5 tons; em x, ré4 chimbal no pé, sol5 chimbal, fá5 condução, lá5 ataque.
   Chimbal aberto é o sol5 em x com `<technical><harmonic/>`, que ele desenha como bolinha. `open-string` ele ignora.
+  Batida no aro é o dó5 com `<notehead>circle-x</notehead>` (toca a nota 37 do MIDI). O dó5 com x simples não é aro: vira a nota 3, sem som de aro.
 - **"En Bb" depois do nome**: é a chave "Exibir Tom do Instrumento", ligada de fábrica em trompete e sax. O MusicXML não alcança essa chave.
 - **Compasso de entrada**: escrito inteiro (pausas e depois as notas), em 4/4, com `number="0" implicit="yes"`. Mesmo assim ele conta esse compasso como 1. À mão: selecionar a pausa
   do primeiro compasso, botão direito, "Compasso 1", "Escolher Compasso" (é a tradução dele para "Pickup Measure").
@@ -192,10 +199,14 @@ Testado no aplicativo (Fender Notion 3.6, em português), abrindo, tocando e exp
 - **Bateria prolongada**: ele perde a ligadura nas notas da bateria. No golpe final, escrever "deixar soar" e `RF` no compasso seguinte.
 - **8va que fica aberta** vaza para a mão esquerda do piano; o `txt2grade.py` já escreve a mão esquerda antes quando isso acontece.
 - **Dois textos no mesmo tempo** ficam um por cima do outro: juntar num só.
-- **Cifras**: ele desenha pelo tipo do acorde. Gm7(9,11) aparece como Gm11 e Gm7(9) como Gm9; são os mesmos acordes.
+- **Cifras**: ele desenha só pelo tipo do acorde (`<kind>`); `<degree>` e o texto escrito são ignorados. Gm7(9,11) aparece como Gm11 e Gm7(9) como Gm9; são os mesmos acordes.
+  O `txt2grade.py` escolhe o tipo mais perto: 7(9,13) vira 13, 7(♯5,♯9) vira +7, 7sus4(9) vira sus4. O tipo `major-13th` sai como tríade, então 7M(13) vai como 7M.
+  No PDF a cifra sai inteira, como foi escrita.
+- **Troca de tom no meio**: entra certa em todas as partes, com a armadura nova e a volta.
 - **Página**: fonte, tamanho, margens e quebras não passam pelo MusicXML; são postas no aplicativo e só ficam no `.notion`.
   Receita: fonte Jazz, limite de 4 compassos por sistema e, no compasso que abre a primeira seção, botão direito, "Compasso N", "Forçar Novo Sistema": daí em diante as seções caem sozinhas no começo da linha.
   Se o último compasso sobra numa linha só dele, "Vincular Ao Próximo Compasso" no penúltimo traz os dois para a mesma linha.
+  Quando uma seção não tem múltiplo de 4 compassos, repetir "Forçar Novo Sistema" no compasso que abre cada seção. O menu é do compasso clicado: conferir o número antes de escolher.
 - **Nome do arquivo exportado**: ele corta no primeiro ponto ("Mr. X" vira "Mr"), então o nome do arquivo não leva ponto; o título na folha pode levar.
   Exportar com o mesmo nome do documento aberto não faz nada, e se já existe um arquivo com aquele nome ele grava "nome(2)", que fica guardado dentro do documento. Apagar a versão antiga antes.
 - Prova do `.notion`: abrir de novo, exportar MusicXML e MIDI e comparar nota por nota com a partitura, junto com os nomes, as armaduras e o som de cada peça da bateria.

@@ -7,7 +7,7 @@ import sys,collections,pdfplumber
 import xml.etree.ElementTree as ET
 from fractions import Fraction as Fr
 C=collections.Counter; ST='CDEFGAB'
-CAB={'whole':0xE0A2,'half':0xE0A3}; PRETA,XIS=0xE0A4,0xE0A9; HD={0xE0A2,0xE0A3,PRETA,XIS}
+CAB={'whole':0xE0A2,'half':0xE0A3}; PRETA,XIS,ARO=0xE0A4,0xE0A9,0xE0B3; HD={0xE0A2,0xE0A3,PRETA,XIS,ARO}
 AC={'sharp':0xE262,'flat':0xE260,'natural':0xE261,'double-sharp':0xE263,'flat-flat':0xE264}; ACS=set(AC.values())
 PAUSA={'whole':0xE4E3,'half':0xE4E4,'quarter':0xE4E5,'eighth':0xE4E6,'16th':0xE4E7}; PAUSAS=set(PAUSA.values())
 ART={'staccato':(0xE4A2,0xE4A3),'accent':(0xE4A0,0xE4A1),'tenuto':(0xE4A4,0xE4A5),'strong-accent':(0xE4AC,0xE4AD),'harmonic':(0xE614,),'falloff':(0xE5D7,0xE5D9),'doit':(0xE5D4,),'fermata':(0xE4C0,),'trill-mark':(0xE566,)}
@@ -48,7 +48,7 @@ def ler(r):
                     else:
                         q=e.find('pitch'); u=e.find('unpitched'); s,o=(q.findtext('step'),q.findtext('octave')) if u is None else (u.findtext('display-step'),u.findtext('display-octave'))
                         k=int(o)*7+ST.index(s)-(18 if clef[p]=='F' else 30)+oit[p]; h=e.find('notehead')
-                        z=dict(on=on,d=Fr(d,div),ty=ty,k=k,acc=e.findtext('accidental'),x=h is not None and h.text=='x',par=h is not None and h.get('parentheses')=='yes',pts=len(e.findall('dot')),v=v,ac=ac,
+                        z=dict(on=on,d=Fr(d,div),ty=ty,k=k,acc=e.findtext('accidental'),x={'x':XIS,'circle-x':ARO}.get(h.text) if h is not None else None,par=h is not None and h.get('parentheses')=='yes',pts=len(e.findall('dot')),v=v,ac=ac,
                                ini=any(x.get('type')=='start' for x in e.findall('tie')),fim=any(x.get('type')=='stop' for x in e.findall('tie')),barras=[b.text for b in e.findall('beam')],mi=mi)
                         if g: c['gapo']+=not c['apo'] or not apo_; c['apo'].append(z)
                         else: c['notas'].append(z)
@@ -133,7 +133,7 @@ def compasso(P,i,num,sis,dentro,xa,xb,S,hs,V,BL,PT,primeiro,y0,y1,BD):
     # cabeças: em cada pauta, altura e forma; o i-ésimo na ordem de x é o i-ésimo na ordem do tempo
     quer=collections.defaultdict(list)
     for p,q in enumerate(P):
-        for n in q['comp'][i]['notas']: quer[p,n['k'],XIS if n['x'] else CAB.get(n['ty'],PRETA)].append(n)
+        for n in q['comp'][i]['notas']: quer[p,n['k'],n['x'] or CAB.get(n['ty'],PRETA)].append(n)
     dono=collections.defaultdict(list)
     for (p,k,c),ns in quer.items():
         for g in acha({c},p,k): dono[id(g)].append((p,k,c))
@@ -192,7 +192,7 @@ def compasso(P,i,num,sis,dentro,xa,xb,S,hs,V,BL,PT,primeiro,y0,y1,BD):
         for on,v in {(n['on'],n['v']) for n in c['notas'] if n['ty']!='whole'}:
             ns=[n for n in c['notas'] if n['on']==on and n['v']==v and 'g' in n]
             if not ns: continue
-            ks=[n['k'] for n in ns]; x=min(n['g']['x'] for n in ns); larg=.36*S; hst=[z for z in V if .04*S<z[3]<.056*S and any(abs(z[0]-x-q*S)<.022*S for q in(.025,.268,.311,.334)) and z[1]<onde(p,max(ks))+1.6*hs and z[2]>onde(p,min(ks))-1.6*hs and z[2]-z[1]>2.4*hs]
+            ks=[n['k'] for n in ns]; x=min(n['g']['x'] for n in ns); larg=.36*S; hst=[z for z in V if .04*S<z[3]<.056*S and any(abs(z[0]-x-q*S)<.022*S for q in(.025,.268,.291,.311,.334)) and z[1]<onde(p,max(ks))+1.6*hs and z[2]>onde(p,min(ks))-1.6*hs and z[2]-z[1]>2.4*hs]
             if len(c['vozes'])>1: up=v==c['vozes'][0]; hst=[z for z in hst if (z[1]<onde(p,max(ks))-2*hs)==up]
             if not hst: erro(f'c{num} {q["nome"]}: nota sem haste no tempo {float(on)+1:g}'); continue
             z=min(hst,key=lambda z:abs((z[1]+z[2])/2-onde(p,(max(ks)+min(ks))/2))); up=onde(p,max(ks))-z[1]>z[2]-onde(p,min(ks)); ponta=z[1] if up else z[2]; feito['hastes']+=1
