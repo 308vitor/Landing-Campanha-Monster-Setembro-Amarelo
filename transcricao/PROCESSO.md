@@ -182,6 +182,16 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
   a força de cada golpe da bateria e o equilíbrio entre graves e agudos; as notas vêm só do MusicXML.
   Provas: altura de cada nota no áudio pronto e semelhança por compasso com a gravação, contra a semelhança com compassos trocados.
 
+- Grade com a cozinha menor que os sopros: `gradepdf.py ... --esc 1,1,1,1,.7,.7,.7,.7` (um valor por pauta). As colunas e as barras continuam alinhadas.
+
+### Grade em vídeo (tela 16:9)
+- `gradepdf.fazer(..., mao=linhas, tela=dict(W,H,x0,x1,y0,y1,cifra,fio), esc=[...])` grava uma linha da grade por tela, sem os nomes, e as pautas ficam quase na mesma altura em todas.
+  Saem três PDFs (o desenho, as linhas da pauta e só as cabeças de nota) e a lista com o lugar de cada cabeça: compasso, tempo, duração, nota ligada e posição.
+- Quem acende a nota é a lista, não a imagem: cada cabeça recebe o segundo em que aquele instrumento toca no áudio. Nota ligada continua acesa até o fim da ligadura.
+- Rasterizar com folga (3x) e reduzir; em 72 dpi direto, as linhas da pauta saem com brilho diferente umas das outras.
+- Troca de tela: a tela seguinte entra atrás do cursor durante o último compasso, e esse compasso só some depois da barra. Quem toca junto lê sem buraco.
+- Conferir no arquivo pronto, não no desenho: ler os quadros, achar em qual deles cada cabeça acende e comparar com a partitura e com o ataque ouvido no áudio do próprio vídeo.
+
 ### Como o Notion lê o arquivo
 Testado no aplicativo (Fender Notion 3.6, em português), abrindo, tocando e exportando de volta.
 - **Instrumento**: ele usa o primeiro `score-instrument` da parte e procura pelo nome traduzido ou pelo código universal do `instrument-sound`. O que não acha vira piano.

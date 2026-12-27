@@ -20,6 +20,7 @@ W,H=595.28,841.89; X0,X1=17.01,578.27
 STEPS='CDEFGAB'; ACCT={'sharp':'#','flat':'b','natural':'n','double-sharp':'x','flat-flat':'B'}
 HW={'œ':.336,'˙':.359,'w':.389,'xis':.293,'xaro':.316}
 WD={round(1/12,6):.56,.125:.62,round(1/6,6):.7,.25:.75,round(1/3,6):.86,.375:.88,.5:1.0,2/3:1.1,.75:1.12,1.0:1.3,1.5:1.45,2.0:1.6,3.0:1.75,4.0:2.1}
+CIF=1.                                             # tamanho das cifras (a tela de vídeo usa maior que o papel)
 U=.75; TEXTO='TTkJazzTextExtended'; TIMES='TimesNewRomanPSMT'
 def tw(t,size,font=TEXTO): f,k=FONT[font]; return pdfmetrics.stringWidth(t,f,size*k)
 def chars(t,x,y,size,font=TEXTO):
@@ -199,27 +200,27 @@ def larg(b,S):
         if b.kind=='R' and not below: el=max(el,tw(x,.5*S)/S+.35)
     if b.vs and b.kind=='R': el=max(el,2.4)
     return fim,el
-def colunas(bs,S=None):
-    """várias pautas (ou vozes) juntas: largura comum do compasso e a coluna de cada tempo, b.F e b.col em todas"""
-    N=[b for b in bs if b.kind=='N']
+def colunas(bs,S=None,esc=None):
+    """várias pautas (ou vozes) juntas: largura comum do compasso e a coluna de cada tempo, b.F e b.col em todas; esc = tamanho de cada pauta em relação à maior"""
+    esc=esc or [1]*len(bs); N=[b for b in bs if b.kind=='N']
     if not N:
         for b in bs: b.F=(0,4.3 if b.kind=='H' else 2.2)
         return
-    V=[v for b in N for v in(b.ev,b.ev2) if v]
-    T=sorted({e.on for v in V for e in v}|{max(v[-1].on+v[-1].d for v in V)}); el=[.62*U if len(T)>2 else 0]*(len(T)-1); fx=[0]*(len(T)-1); ix={t:i for i,t in enumerate(T)}
-    ini=.6+max((.28 if any(h.acc for h in v[0].heads) else 0)+esq(v[0])+(apow(v[0]) if v[0].apo else 0) for v in V)
-    for v in V:
+    V=[(v,r) for b,r in zip(bs,esc) if b.kind=='N' for v in(b.ev,b.ev2) if v]
+    T=sorted({e.on for v,_ in V for e in v}|{max(v[-1].on+v[-1].d for v,_ in V)}); el=[.62*U*min(esc+[1]) if len(T)>2 else 0]*(len(T)-1); fx=[0]*(len(T)-1); ix={t:i for i,t in enumerate(T)}
+    ini=.6+max(r*((.28 if any(h.acc for h in v[0].heads) else 0)+esq(v[0])+(apow(v[0]) if v[0].apo else 0)) for v,r in V)
+    for v,r in V:
         for j,e in enumerate(v):
-            n=v[j+1] if j+1<len(v) else None; w=(WD.get(round(e.d,6)) or WD.get(e.d) or 1)*U; i1=ix[n.on] if n else len(T)-1
+            n=v[j+1] if j+1<len(v) else None; w=(WD.get(round(e.d,6)) or WD.get(e.d) or 1)*U*r; i1=ix[n.on] if n else len(T)-1
             for i in range(ix[e.on],i1): el[i]=max(el[i],w*(T[i+1]-T[i])/e.d)
-            fx[i1-1]=max(fx[i1-1],folga(e,n))
+            fx[i1-1]=max(fx[i1-1],r*folga(e,n))
     col={}; a=ini; c=0
     for i,t in enumerate(T[:-1]): col[t]=(a,c); a+=fx[i]; c+=el[i]
-    txt=max(0 if b.txl else sum(tw(x,.5)+.3 for _,x,below in b.texts if not below) for b in bs); fim=.4 if S and bs[0].right=='repeat' else 0
-    for b in bs:
-        if S and b.cif: txt=max(txt,sum(cifw(x,.55*S)/S+.24 for _,x in b.cif)-.5)
+    txt=max(0 if b.txl else r*sum(tw(x,.5)+.3 for _,x,below in b.texts if not below) for b,r in zip(bs,esc)); fim=.4 if S and bs[0].right=='repeat' else 0
+    for b,r in zip(bs,esc):
+        if S and b.cif: txt=max(txt,r*CIF*sum(cifw(x,.55*S)/S+.24 for _,x in b.cif)-.5)
     for b in bs: b.F=(a+fim,max(c+.12,txt-a)); b.col=col
-def juntos(partes,S=None):
+def juntos(partes,S=None,esc=None):
     """uma lista de blocos por pauta, todas com a mesma divisão; compasso em que todas descansam entra na pausa longa"""
     n=len(partes[0]); B=[[] for _ in partes]
     for i in range(n):
@@ -231,7 +232,7 @@ def juntos(partes,S=None):
             else: b.append(O({**m,'kind':'R' if q else 'N','n':1,'ms':[m],'pausa':all(r)}))
     for b in B: livres(b)
     for bs in zip(*B):
-        colunas(bs,S); kw=[kwid(b.key) for b in bs if b.key is not None]
+        colunas(bs,S,esc); kw=[kwid(b.key) for b in bs if b.key is not None]
         for b in bs: b.kw=max(kw) if kw else None      # a pauta que não muda (bateria) também guarda o espaço, senão as barras dela saem do lugar
     return B
 def lados(ms,clef):
@@ -358,7 +359,7 @@ def a_mao(txt,B,key0):
 
 # ------------------------------------------------------------------ gravação
 class Sis:
-    def __init__(s,S,top,out,i): s.S=S; s.top=top; s.bot=top+S; s.hs=S/8; s.out=out; s.i=i; s.ink=[]; s.oit_prox=False
+    def __init__(s,S,top,out,i,Z=None): s.S=S; s.Z=Z or S; s.top=top; s.bot=top+S; s.hs=S/8; s.out=out; s.i=i; s.ink=[]; s.oit_prox=False
     def Y(s,k): return s.bot-k*s.hs
     def g(s,t,x,y,z,note=True):
         s.out.append(('g',t,x,y,z,s.i)); b=G.box(t)
@@ -373,7 +374,7 @@ def armadura(s,key,x,clef):
     ks=[k-(2 if clef=='F' else 0) for k in (SHARPK if key>0 else FLATK)[:abs(key)]]; q='#' if key>0 else 'b'
     for j,k in enumerate(ks): s.g(q,x+j*KSP[q]*s.S,s.Y(k),s.S)
 def sistema(s,B,key,clef,tm,first,last,prox=None,cab=None):
-    S=s.S; Y=s.Y; tot=(X1-X0)/S; rs0=B[0].left=='repeat'; hx,hend=cab or cabeca(key,first,rs0,B[0].tm)
+    S=s.S; Z=s.Z; Y=s.Y; tot=(X1-X0)/Z; rs0=B[0].left=='repeat'; hx,hend=cab or cabeca(key,first,rs0,B[0].tm)      # Z: na grade com pautas de dois tamanhos, os compassos têm a mesma largura em todas
     for i in range(5): s.l(X0,Y(2*i),X1,Y(2*i),.0156*S,False)
     if clef=='P':                                 # clave de percussão: duas barras grossas entre a 2ª e a 4ª linhas
         for q in(.42,.62): s.l(X0+q*S,Y(6),X0+q*S,Y(2),.105*S)
@@ -394,7 +395,7 @@ def sistema(s,B,key,clef,tm,first,last,prox=None,cab=None):
     if nt: fim+=TQ
     f=(tot-hend-fim-sum(E)-sum(a for a,_ in F))/sum(b for _,b in F)
     if rs0: abre(X0+(hx+.65)*S)
-    x=X0+hend*S
+    x=X0+hend*Z
     for j,(b,(fx,el)) in enumerate(zip(B,F)):
         if j:
             p=B[j-1]; xb=p.xr
@@ -403,15 +404,15 @@ def sistema(s,B,key,clef,tm,first,last,prox=None,cab=None):
             else:
                 bar(xb)
                 if p.right==LL: bar(xb+DBL*S)
-            x=xb+E[j]*S; b.xb=xb
+            x=xb+E[j]*Z; b.xb=xb
             if b.key is not None: armadura(s,b.key,x-(kwb(b)+.2+(TQ if b.tm else 0))*S,clef)
             if b.tm: formula(b.tm,x-.4*S)
-        else: b.xb=X0+(hx+.25)*S if not first else x-.1*S
-        b.xl=x; b.xr=x+(fx+el*f)*S; b.f=f
+        else: b.xb=X0+(hx+.25)*Z if not first else x-.1*Z
+        b.xl=x; b.xr=x+(fx+el*f)*Z; b.f=f
         if b.right=='repeat': bar(b.xr-.0*S,.2); bar(b.xr-.231*S); pontos(b.xr-.475*S)
         xr=b.xr-(.45*S if b.right=='repeat' else 0)
         if j==len(B)-1:
-            if last: bar(X1-.3625*S); bar(X1-.1*S,.2); b.xr=X1-.1*S
+            if last: bar(X1-.3625*Z,.0625*Z/S); bar(X1-.1*Z,.2*Z/S); b.xr=X1-.1*Z
             elif b.right!='repeat':
                 bar(b.xr)
                 if b.right==LL: bar(b.xr+DBL*S)
@@ -430,7 +431,7 @@ def notas(s,b,f):
         e.x=x; w=WD.get(round(e.d,6)) or WD.get(e.d) or 1
         x+=w*U*f*S+(folga(e,ev[j+1])*S if j+1<len(ev) else 0)
     if b.col:                                      # grade: a mesma coluna para o mesmo tempo em todas as pautas
-        for e in ev+b.ev2: e.x=b.xl+(b.col[e.on][0]+b.col[e.on][1]*f)*S
+        for e in ev+b.ev2: e.x=b.xl+(b.col[e.on][0]+b.col[e.on][1]*f)*s.Z+.168*(s.Z-S)      # pauta menor: cabeça no meio da coluna
     voz(s,ev,b.ev2,3)
     if b.ev2: voz(s,b.ev2,ev,-4)
 def voz(s,ev,outra,desl):
@@ -716,10 +717,10 @@ def sinais(s,B,ultimo):
                 y+=(.5 if below else -.5)
             s.ink.append((x,x+w,y-.72*z,y+.08*z,'txt')); s.out+=chars(t,x,y,z); W_.append((t,round(((s.top-y) if not below else (y-s.bot))/S,2)))
     # cifras, todas na mesma altura dentro do sistema
-    z=.55*S; C=[]; y=s.top-.42*S
+    z=.55*S*CIF; C=[]; y=s.top-.42*S
     for b in B:
         for on,t in b.cif:
-            p=[(e.on,e.x) for e in b.ev]+[(b.ev[-1].on+b.ev[-1].d,b.xr)] if b.kind=='N' else [(0,b.xl+.2*S),(b.dur,b.xr)]; p+=[(o,b.xl+(u+v*b.f)*S) for o,(u,v) in (b.col or {}).items()]; x=next((v for o,v in p if abs(o-on)<1e-6),None)
+            p=[(e.on,e.x) for e in b.ev]+[(b.ev[-1].on+b.ev[-1].d,b.xr)] if b.kind=='N' else [(0,b.xl+.2*S),(b.dur,b.xr)]; p+=[(o,b.xl+(u+v*b.f)*s.Z) for o,(u,v) in (b.col or {}).items()]; x=next((v for o,v in p if abs(o-on)<1e-6),None)
             if x is None: a,c=max(q for q in p if q[0]<on),min(q for q in p if q[0]>on); x=a[1]+(c[1]-a[1])*(on-a[0])/(c[0]-a[0])
             C.append([x,cifw(t,z),t])
     for a,c in zip(C,C[1:]): c[0]=max(c[0],a[0]+a[1]+.22*S)
@@ -761,7 +762,7 @@ def barras(out,sy,liga,si):
     S=sy[0].S; xs=sorted({(o[1],o[5]) for o in out if o[0]=='l' and o[1]==o[3] and abs(o[2]-sy[0].top)<.01 and abs(o[4]-sy[0].bot)<.01})
     for u,v,g in zip(sy,sy[1:],liga):
         if g:
-            for x,w in xs: out.append(('l',x,u.bot,x,v.top,w,si))
+            for x,w in xs: out.append(('l',x,u.bot,x,v.top,w*min(u.S,v.S)/S,si))
 def chave(out,x,y0,y1,S,si):
     """chave do piano, da altura das duas pautas; x = lado direito dela"""
     h=(y1-y0)/2; ym=(y0+y1)/2; w=.42*S; t=.13*S

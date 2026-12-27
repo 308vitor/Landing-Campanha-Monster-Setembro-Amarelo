@@ -32,46 +32,73 @@ def quebra(B,keys,S,X0s):
     q=[n]
     while q[-1]: q.append(D[q[-1]][1])
     q=q[::-1]; return list(zip(q,q[1:]))
-def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',banda='',titulo2=None,mao=None):
+def encaixa(alvo,vao,lo,hi):
+    """altura das pautas o mais perto possível do alvo, respeitando os vãos mínimos e os limites da tela"""
+    c=[0]
+    for g in vao: c.append(c[-1]+g)
+    B=[]
+    for a,b in zip(alvo,c):
+        B.append([a-b,1])
+        while len(B)>1 and B[-2][0]>B[-1][0]: v,n=B.pop(); B[-1]=[(B[-1][0]*B[-1][1]+v*n)/(B[-1][1]+n),B[-1][1]+n]
+    u=[v for v,n in B for _ in range(n)]; return [min(max(v,lo),hi-c[-1])+b for v,b in zip(u,c)]
+def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',banda='',titulo2=None,mao=None,tela=None,esc=None):
+    """tela=dict(W,H,x0,x1,y0,y1): em vez de páginas, uma linha por tela de vídeo, pautas sempre na mesma altura e sem nomes; devolve as medidas e o lugar de cada cabeça de nota"""
+    if tela: antes=P.W,P.H,P.X0,P.X1,P.CIF; P.W,P.H,P.X1,P.CIF=tela['W'],tela['H'],tela['x1'],tela.get('cifra',1.)
     nomes=[]; L=[]; pares=set()                     # pares: pauta de cima de cada parte com duas pautas
     for q,p in zip(r.iter('score-part'),r.findall('part')):
         if p.findtext('.//staves')=='2': pares.add(len(L)); L+=[P.ler(p,1),P.ler(p,2)]; nomes+=[q.findtext('part-name'),'']
         else: L.append(P.ler(p)); nomes.append(q.findtext('part-name'))
     for l in L: P.lados(l[0],l[1])
-    np=len(L); ana=r.find('part/measure').get('implicit')=='yes'; log=[]
+    np=len(L); esc=esc or [1]*np; assert len(esc)==np; ana=r.find('part/measure').get('implicit')=='yes'; log=[]
     for ms,*_ in L[1:]:                             # nome da seção e andamento só na pauta de cima
         for m in ms: m.box=m.bpm=None
     grupos=grupos or [np]; assert sum(grupos)==np; dono=[g for g,q in enumerate(grupos) for _ in range(q)]
-    B=P.juntos([l[0] for l in L],S); keys=[l[2] for l in L]; ks=armaduras(B,keys)
-    zn=10.5*S/13.5 if S<15 else 11.5; za=zn*.88; X0s=[17+max(tw(n,zn,TIMES) for n in nomes)+.95*S,17+max(tw(abrev(n),za,TIMES) for n in nomes)+.95*S]; Q=P.a_mao(mao.replace('/',','),B[0],0)[0][1][0] if mao else quebra(B,keys,S,X0s); n=len(B[0])
+    B=P.juntos([l[0] for l in L],S,esc); keys=[l[2] for l in L]; ks=armaduras(B,keys)
+    zn=10.5*S/13.5 if S<15 else 11.5; za=zn*.88; X0s=[17+max(tw(n,zn,TIMES) for n in nomes)+.95*S,17+max(tw(abrev(n),za,TIMES) for n in nomes)+.95*S]; X0s=[tela['x0']]*2 if tela else X0s; Q=P.a_mao(mao.replace('/',','),B[0],0)[0][1][0] if mao else quebra(B,keys,S,X0s); n=len(B[0])
     def desenha(si,tops,hps):
         a,b=Q[si]; P.X0=X0s[si>0]; out=[]; sy=[]; novos=[]; cab=[P.cabeca(k,a==0,B[0][a].left=='repeat',B[0][a].tm) for k in ks[a]]; cab=(max(c[0] for c in cab),max(c[1] for c in cab))
         for i in range(np):
-            s=P.Sis(S,tops[i],out,si); s.num=B[0][a].i+1-ana if a and not i else None; s.casa=False; s.hp=hps[i]; bb=B[i][a:b]; prox=B[i][b] if b<n else None
+            s=P.Sis(S*esc[i],tops[i],out,si,S); s.num=B[0][a].i+1-ana if a and not i else None; s.casa=False; s.hp=hps[i]; bb=B[i][a:b]; prox=B[i][b] if b<n else None
             P.sistema(s,bb,ks[a][i],L[i][1],L[i][3],a==0,b==n,prox,cab); P.ligaduras(s,bb,prox.ev[0] if prox is not None and prox.kind=='N' else None,prox.ev2[0] if prox is not None and prox.kind=='N' and prox.ev2 else None)
             if s.num: t=str(s.num); s.out+=chars(t,P.X0+.14*S,s.top-.8*S,.6*S); s.ink.append((P.X0+.14*S,P.X0+.14*S+tw(t,.6*S),s.top-1.3*S,s.top-.8*S,'num'))
             P.sinais(s,bb,b==n); novos.append(s.hp); sy.append(s)
         P.barras(out,sy,[g==h for g,h in zip(dono,dono[1:])],si)      # barras de compasso atravessam o grupo
         out.append(('l',P.X0,sy[0].top,P.X0,sy[-1].bot,.0625*S,si)); k=0
         for q in grupos:
-            if q==2 and k in pares: P.chave(out,P.X0-.12*S,sy[k].top,sy[k+1].bot,S,si)
+            if q==2 and k in pares: P.chave(out,P.X0-.12*S,sy[k].top,sy[k+1].bot,sy[k].S,si)
             elif q>1:
                 y0,y1=sy[k].top-.12*S,sy[k+q-1].bot+.12*S; x=P.X0-.32*S; out.append(('l',x,y0,x,y1,.17*S,si))
                 for y,d in((y0,-1),(y1,1)): out.append(('path',[('m',(x-.085*S,y)),('c',(x+.1*S,y),(x+.28*S,y+d*.06*S),(x+.42*S,y+d*.22*S)),('c',(x+.24*S,y+d*.14*S),(x+.1*S,y+d*.13*S),(x-.085*S,y+d*.13*S)),('h',)],True,False,.1,0,0,si))
             k+=q
-        for i,s in enumerate(sy): t,z=(nomes[i],zn) if a==0 else (abrev(nomes[i]),za); out+=chars(t,P.X0-.75*S-tw(t,z,TIMES),(s.top+(sy[i+1] if i in pares else s).bot)/2+.33*z,z,TIMES)
+        for i,s in enumerate(sy if not tela else []): t,z=(nomes[i],zn) if a==0 else (abrev(nomes[i]),za); out+=chars(t,P.X0-.75*S-tw(t,z,TIMES),(s.top+(sy[i+1] if i in pares else s).bot)/2+.33*z,z,TIMES)
         return out,sy,novos
     # 1ª passada: distância entre as pautas de cada sistema
     hp=[[] for _ in L]; est=[]; med=[]
     for si in range(len(Q)):
         est.append(hp); _,sy,hp=desenha(si,[1000*i for i in range(np)],hp); gaps=[]
         for u,v in zip(sy,sy[1:]):
-            need=max([(a[3]-u.top)-(c[2]-v.top)+.22*S for a in u.ink for c in v.ink if min(a[1],c[1])-max(a[0],c[0])>-.15*S] or [0])
-            need=max([need]+[S-(c[2]-v.top)+.3*S for c in v.ink if c[4] in('cifra','txt','box','num','8va')]+[a[3]-u.top+(.2 if np>3 else 0)*S for a in u.ink if a[4] in DIN])      # cifra, texto e caixa não encostam nas linhas da pauta de cima; dinâmica, nas da de baixo
-            perto=max([v.top-c[2] for c in v.ink if c[4] in('.','-','>','^')]+[a[3]-u.bot for a in u.ink if a[4] in('.','-','>','^')]+[0]); need=max(need,S+2*perto+.1*S); k=len(gaps)      # articulação sempre mais perto da pauta dela
-            if np>7: need=max(need,max([a[3]-u.top for a in u.ink if a[4] in DIN] or [0])+.32*S)      # grade grande: dinâmica não encosta na pauta de baixo
-            gaps.append(max((2.25 if dono[k]==dono[k+1] else 2.5)*S,need))
-        med.append((max([0]+[sy[0].top-k[2] for k in sy[0].ink]),gaps,max([S]+[k[3]-sy[-1].top for k in sy[-1].ink])))
+            k=len(gaps); s,m=u.S,min(u.S,v.S); need=max([(a[3]-u.top)-(c[2]-v.top)+.22*m for a in u.ink for c in v.ink if min(a[1],c[1])-max(a[0],c[0])>-.15*m] or [0])
+            need=max([need]+[s-(c[2]-v.top)+.3*m for c in v.ink if c[4] in('cifra','txt','box','num','8va')]+[a[3]-u.top+(.2 if np>3 else 0)*m for a in u.ink if a[4] in DIN])      # cifra, texto e caixa não encostam nas linhas da pauta de cima; dinâmica, nas da de baixo
+            perto=max([v.top-c[2] for c in v.ink if c[4] in('.','-','>','^')]+[a[3]-u.bot for a in u.ink if a[4] in('.','-','>','^')]+[0]); need=max(need,s+2*perto+.1*m)      # articulação sempre mais perto da pauta dela
+            if np>7: need=max(need,max([a[3]-u.top for a in u.ink if a[4] in DIN] or [0])+.32*m)      # grade grande: dinâmica não encosta na pauta de baixo
+            gaps.append(max(s+(1.25 if dono[k]==dono[k+1] else 1.5)*(S if s==v.S else (s+v.S)/2),need))
+        med.append((max([0]+[sy[0].top-k[2] for k in sy[0].ink]),gaps,max([sy[-1].S]+[k[3]-sy[-1].top for k in sy[-1].ink])))
+    if tela:
+        alt=tela['y1']-tela['y0']; sob=[alt-m[0]-sum(m[1])-m[2] for m in med]; R=dict(S=S,esc=esc,sobra=min(sob)/S,med=[[m[0]/S,[g/S for g in m[1]],m[2]/S] for m in med],telas=[],ops=[])
+        if min(sob)>=0:
+            meio=lambda v:sorted(v)[len(v)//2]; vao=[meio([m[1][k] for m in med]) for k in range(np-1)]; c0,b0=meio([m[0] for m in med]),meio([m[2] for m in med]); un=max(0,alt-c0-b0-sum(vao))/(np+1); fixo=[tela['y0']+c0+un]
+            for g in vao: fixo.append(fixo[-1]+g+un)      # lugar normal de cada pauta; cada tela só sai dele o necessário
+            for si in range(len(Q)):
+                tops=encaixa(fixo,med[si][1],tela['y0']+med[si][0],tela['y1']-med[si][2]); o,sy,_=desenha(si,tops,est[si]); a,b=Q[si]; N=[]
+                for i in range(np):
+                    for m in B[i][a:b]:
+                        for e in (m.ev+m.ev2 if m.kind=='N' else []):
+                            for h in e.heads: N.append(dict(p=i,c=m.i+1,on=float(e.on),d=float(e.d),k=h.k,x=h.xh,y=sy[i].Y(h.k),g=h.x or e.head,ini=not h.te,fim=not h.ts,apo=bool(e.apo),art=''.join(e.arts),queda=bool(e.falloff),S=sy[i].S))
+                R['telas'].append(dict(c0=B[0][a].i+1,c1=B[0][b-1].i+B[0][b-1].n,bar=[dict(c=m.i+1,n=m.n,xb=m.xb,xl=m.xl,xr=m.xr,col=sorted([float(t),m.xl+(u+v*m.f)*S] for t,(u,v) in (m.col or {}).items())) for m in B[0][a:b]],tops=tops,alt=[s.S for s in sy],notas=N)); R['ops'].append(o)
+            # três camadas: linhas da pauta (mais grossas que no papel), o resto do desenho e só as cabeças de nota
+            fio=tela.get('fio',1.7); linha=lambda o:o[0]=='l' and o[2]==o[4] and o[5]<=.0157*S; fino=lambda o:o[:4]+(max(o[4],1.2*fio),)+o[5:] if o[0]=='path' and o[3] and not o[2] else o
+            for sufixo,cam in(('_linhas',[[o[:5]+(fio*min(1,o[5]/(.0156*S)+.15),)+o[6:] for o in q if linha(o)] for q in R['ops']]),('',[[fino(o) for o in q if not linha(o)] for q in R['ops']]),('_notas',[[('g',n['g'],n['x'],n['y'],n['S'],0) for n in t['notas']] for t in R['telas']])): P.write([O(W=P.W,H=P.H,S=S)]*len(Q),cam,saida.replace('.pdf',sufixo+'.pdf'),f'{titulo} - Tela','Tela','')
+        P.W,P.H,P.X0,P.X1,P.CIF=antes; return R
     alt=[m[0]+sum(m[1])+m[2] for m in med]; SEP=.9*S; topo=lambda p:112 if p==0 else 34; BASE=812; m=len(Q)
     # páginas: o menor número, com sobras parecidas
     D={(0,0):(0,None)}
@@ -106,6 +133,6 @@ def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',b
         ops.append(out)
     P.write([O(W=P.W,H=P.H,S=S)]*len(ops),ops,saida,f'{titulo} - Grade','Grade',''); return log
 if __name__=='__main__':
-    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--S',type=float,default=13.5); ap.add_argument('--grupos',default=''); ap.add_argument('--rotulo',default='Grade transposta'); ap.add_argument('--banda',default=''); ap.add_argument('--titulo2',help='segunda música, embaixo da primeira'); ap.add_argument('--linhas',help='quebras à mão: compasso que abre cada sistema (1,4,8,12)')
+    ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('titulo'); ap.add_argument('dst'); ap.add_argument('--subtitulo'); ap.add_argument('--S',type=float,default=13.5); ap.add_argument('--grupos',default=''); ap.add_argument('--rotulo',default='Grade transposta'); ap.add_argument('--banda',default=''); ap.add_argument('--titulo2',help='segunda música, embaixo da primeira'); ap.add_argument('--esc',help='tamanho de cada pauta em relação à maior (1,1,1,1,.7,.7,.7,.7: cozinha menor que os sopros)'); ap.add_argument('--linhas',help='quebras à mão: compasso que abre cada sistema (1,4,8,12)')
     a=ap.parse_args()
-    for l in fazer(ET.parse(a.src).getroot(),a.titulo,a.dst,a.S,a.subtitulo,[int(x) for x in a.grupos.split(',')] if a.grupos else None,a.rotulo,a.banda,a.titulo2,a.linhas): print('   ',*l)
+    for l in fazer(ET.parse(a.src).getroot(),a.titulo,a.dst,a.S,a.subtitulo,[int(x) for x in a.grupos.split(',')] if a.grupos else None,a.rotulo,a.banda,a.titulo2,a.linhas,None,[float(x) for x in a.esc.split(',')] if a.esc else None): print('   ',*l)
