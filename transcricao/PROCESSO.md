@@ -260,6 +260,10 @@ Testado no aplicativo (Fender Notion 3.6, em português), abrindo, tocando e exp
 - **Corrigir um `.notion` pronto sem refazer a página**: o arquivo é uma fila de blocos (nome de 4 letras, tamanho, conteúdo). Texto de seção em `REHR`, texto solto em `TEXT`, altura em `NOTS`/`pith` e `TTIE`/`apch`
   (nota da escala x 100, mais 0 natural, 10 sustenido, 30 bemol; dó4 = 5000, sempre em som real). Cada pauta começa com `part`, número e quantidade de blocos: tirar um bloco sem baixar a quantidade corrompe o arquivo.
   Dá para trocar uma pauta inteira pela de outro documento, renumerando os `scjn`. Reabrir e comparar nota por nota sempre.
+- **Onde mora o tom do instrumento no `.notion`**: não basta o bloco `INCT`. O pacote embutido (`PCKL`, um zip) tem `Score/instruments.xml` com `builtInInstrument`, `soundingPitch`, `soundingOctave` e `soundingDirection`; é dali que o aplicativo lê a transposição. Trocou flauta por flugelhorn, troque os dois.
+- **Ligadura de duração (`TTIE`) vem antes das notas do compasso**, não ao lado da nota. Ela pertence à nota do mesmo trecho (entre dois `MKPT`) que começa na posição `rhcn/rhdv` dela e tem a mesma altura. Mudar a nota sem mudar a ligadura faz a ligadura sumir.
+- **Mudar a grafia no `.notion` só nas notas que mudaram no MusicXML**, comparando as duas versões nota por nota: trocar todo si♯/mi♯ estraga as passagens em que eles estão na clave (dó♯ maior).
+- **Depois de oitavar uma melodia**, conferir de novo os choques: o que era nona menor com o naipe vira segunda menor.
 
 ### Voz (melodia cantada)
 - Medir o canto na voz isolada com dois rastreadores de altura diferentes (pYIN e CREPE). Só vale a nota em que os dois concordam; onde discordam, olhar o espectro ampliado.
