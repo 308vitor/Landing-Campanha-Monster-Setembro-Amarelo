@@ -196,7 +196,7 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Rasterizar com folga (3x) e reduzir; em 72 dpi direto, as linhas da pauta saem com brilho diferente umas das outras.
 - Troca de tela: a tela seguinte entra atrás do cursor durante o último compasso, e esse compasso só some depois da barra. Quem toca junto lê sem buraco.
 - Fundo preto ou branco: o desenho é um só, montado como luz sobre preto. Para o branco, as cores entram pelo complemento e o quadro pronto é invertido, então as duas versões têm os mesmos tempos.
-  No branco o dourado precisa ser mais escuro (218,128,0) e as linhas da pauta um pouco mais fortes, senão somem na tela do celular.
+  No branco o dourado precisa ser mais escuro (214,120,0) e as linhas da pauta um pouco mais fortes, senão somem na tela do celular.
 - Nomes de instrumento com inicial maiúscula em todo texto do vídeo: Flauta, Trompete, Sax Tenor, Trombone, Piano, Baixo e Bateria.
 - Conferir no arquivo pronto, não no desenho: ler os quadros, achar em qual deles cada cabeça acende e comparar com a partitura e com o ataque ouvido no áudio do próprio vídeo.
 
@@ -226,6 +226,7 @@ Testado no aplicativo (Fender Notion 3.6, em português), abrindo, tocando e exp
   Receita: fonte Jazz, limite de 4 compassos por sistema e, no compasso que abre a primeira seção, botão direito, "Compasso N", "Forçar Novo Sistema": daí em diante as seções caem sozinhas no começo da linha.
   Se o último compasso sobra numa linha só dele, "Vincular Ao Próximo Compasso" no penúltimo traz os dois para a mesma linha.
   Quando uma seção não tem múltiplo de 4 compassos, repetir "Forçar Novo Sistema" no compasso que abre cada seção. O menu é do compasso clicado: conferir o número antes de escolher.
+  Armadura de 7 sustenidos ocupa mais espaço que a de 5 bemóis: no piano, linhas de 4 compassos passam a quebrar em 3 + 1. Onde sobrar um compasso sozinho, forçar a linha no meio (2 + 2); o número de páginas não muda.
 - **Nome do arquivo exportado**: ele corta no primeiro ponto ("Mr. X" vira "Mr"), então o nome do arquivo não leva ponto; o título na folha pode levar.
   Exportar com o mesmo nome do documento aberto não faz nada, e se já existe um arquivo com aquele nome ele grava "nome(2)", que fica guardado dentro do documento. Apagar a versão antiga antes.
 - Prova do `.notion`: abrir de novo, exportar MusicXML e MIDI e comparar nota por nota com a partitura, junto com os nomes, as armaduras e o som de cada peça da bateria.
