@@ -21,7 +21,8 @@ STEPS='CDEFGAB'; ACCT={'sharp':'#','flat':'b','natural':'n','double-sharp':'x','
 HW={'œ':.336,'˙':.359,'w':.389,'xis':.293,'xaro':.316}
 WD={round(1/12,6):.56,.125:.62,round(1/6,6):.7,.25:.75,round(1/3,6):.86,.375:.88,.5:1.0,2/3:1.1,.75:1.12,1.0:1.3,1.5:1.45,2.0:1.6,3.0:1.75,4.0:2.1}
 CIF=1.                                             # tamanho das cifras (a tela de vídeo usa maior que o papel)
-U=.75; TEXTO='TTkJazzTextExtended'; TIMES='TimesNewRomanPSMT'
+U=.75; AR=0.      # AR: respiro a mais, em espaços da pauta, onde vizinhos ficam apertados (só nas telas de vídeo)
+TEXTO='TTkJazzTextExtended'; TIMES='TimesNewRomanPSMT'
 def tw(t,size,font=TEXTO): f,k=FONT[font]; return pdfmetrics.stringWidth(t,f,size*k)
 def chars(t,x,y,size,font=TEXTO):
     f,k=FONT[font]; o=[]
@@ -171,11 +172,11 @@ def esq(e):
     return (.27*max(0,colac(e)-1) if len(e.heads)>2 else 0)+(.3 if any(h.lado==-1 for h in e.heads) else 0)
 def folga(e,n):
     """espaço extra antes da próxima nota: acidente dela, bandeirola para cima, queda"""
-    a=.22 if n and any(h.acc for h in n.heads) else 0
+    a=.22+AR*.6 if n and any(h.acc for h in n.heads) else 0
     if n: a+=esq(n)
     if any(h.lado==1 for h in e.heads): a+=.26
     if len(e.heads)==1 and e.heads[0].par: a+=.08
-    if e.heads and n and e.type in('16th','eighth') and not e.beams and e.heads[0].k+e.heads[-1].k<8: a+=.12 if n.rest else .16
+    if e.heads and n and e.type in('16th','eighth') and not e.beams and e.heads[0].k+e.heads[-1].k<8: a+=(.12 if n.rest else .16)+AR
     if n and n.apo: a+=apow(n)
     if n and n.scoop: a+=.3
     if e.falloff and e.dots: a+=.2
@@ -220,13 +221,13 @@ def colunas(bs,S=None,esc=None):
     for b,r in zip(bs,esc):
         if S and b.cif: txt=max(txt,r*CIF*sum(cifw(x,.55*S)/S+.24 for _,x in b.cif)-.5)
     for b in bs: b.F=(a+fim,max(c+.12,txt-a)); b.col=col
-def juntos(partes,S=None,esc=None):
-    """uma lista de blocos por pauta, todas com a mesma divisão; compasso em que todas descansam entra na pausa longa"""
+def juntos(partes,S=None,esc=None,abre=()):
+    """uma lista de blocos por pauta, todas com a mesma divisão; compasso em que todas descansam entra na pausa longa, menos os de abre (os que começam linha nas quebras à mão)"""
     n=len(partes[0]); B=[[] for _ in partes]
     for i in range(n):
         ms=[p[i] for p in partes]; r=[vazio(m) for m in ms]; ant=[b[-1] if b else None for b in B]
         solto=any(m.ev and m.ev[0].fermata or m.texts or m.box or m.sinal or m.dyn or m.hair or m.left or m.vs or m.key is not None or m.tm for m in ms)
-        junta=i and all(r) and not solto and all(a.pausa and not a.right and not a.ve for a in ant)
+        junta=i and all(r) and not solto and i+1 not in abre and all(a.pausa and not a.right and not a.ve for a in ant)
         for b,m,q in zip(B,ms,r):
             if junta: a=b[-1]; a.n+=1; a.kind='H'; a.right=m.right; a.ve=m.ve; a.ms.append(m)
             else: b.append(O({**m,'kind':'R' if q else 'N','n':1,'ms':[m],'pausa':all(r)}))
@@ -539,7 +540,7 @@ def apojatura(s,e):
     S=s.S; Y=s.Y; z=.62*S; x=e.x-(ACCX['#']+.02 if any(h.acc for h in e.heads) else 0)*S-esq(e)*S-apow(e)*S
     for h in e.apo:
         if h.acc: x+=.22*S; s.g(h.acc,x-.2*S,Y(h.k),.6*S)
-        s.g('œ',x,Y(h.k),z); sx=x+HW['œ']*z-.02*S; tip=max(h.k+4.6,3.4)
+        s.g('œ',x,Y(h.k),z); h.xh=x; h.zh=z; sx=x+HW['œ']*z-.02*S; tip=max(h.k+4.6,3.4)
         s.l(sx,Y(h.k+.3),sx,Y(tip),.035*S); s.g('j',sx-.012*S,Y(tip)+.25*z,z); s.l(x+.03*S,Y(tip-2.9),x+.42*S,Y(tip-.9),.03*S)
         for j in list(range(-2,h.k-1,-2))+list(range(10,h.k+1,2)): s.l(x-.07*S,Y(j),x+(HW['œ']*.62+.07)*S,Y(j),.0156*S)
         x0=x; k0=h.k; x+=.36*S

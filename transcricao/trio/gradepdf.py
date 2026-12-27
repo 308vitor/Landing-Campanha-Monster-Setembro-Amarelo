@@ -42,7 +42,7 @@ def encaixa(alvo,vao,lo,hi):
         while len(B)>1 and B[-2][0]>B[-1][0]: v,n=B.pop(); B[-1]=[(B[-1][0]*B[-1][1]+v*n)/(B[-1][1]+n),B[-1][1]+n]
     u=[v for v,n in B for _ in range(n)]; return [min(max(v,lo),hi-c[-1])+b for v,b in zip(u,c)]
 def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',banda='',titulo2=None,mao=None,tela=None,esc=None):
-    """tela=dict(W,H,x0,x1,y0,y1): em vez de páginas, uma linha por tela de vídeo, pautas sempre na mesma altura e sem nomes; devolve as medidas e o lugar de cada cabeça de nota"""
+    """tela=dict(W,H,x0,x1,y0,y1[,so]): em vez de páginas, uma linha por tela de vídeo, pautas sempre na mesma altura e sem nomes; devolve as medidas e o lugar de cada cabeça de nota. so=[linhas]: grava só essas"""
     if tela: antes=P.W,P.H,P.X0,P.X1,P.CIF; P.W,P.H,P.X1,P.CIF=tela['W'],tela['H'],tela['x1'],tela.get('cifra',1.)
     nomes=[]; L=[]; pares=set()                     # pares: pauta de cima de cada parte com duas pautas
     for q,p in zip(r.iter('score-part'),r.findall('part')):
@@ -53,7 +53,7 @@ def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',b
     for ms,*_ in L[1:]:                             # nome da seção e andamento só na pauta de cima
         for m in ms: m.box=m.bpm=None
     grupos=grupos or [np]; assert sum(grupos)==np; dono=[g for g,q in enumerate(grupos) for _ in range(q)]
-    B=P.juntos([l[0] for l in L],S,esc); keys=[l[2] for l in L]; ks=armaduras(B,keys)
+    B=P.juntos([l[0] for l in L],S,esc,{int(x) for x in mao.replace('/',',').split(',')} if mao else ()); keys=[l[2] for l in L]; ks=armaduras(B,keys)
     zn=10.5*S/13.5 if S<15 else 11.5; za=zn*.88; X0s=[17+max(tw(n,zn,TIMES) for n in nomes)+.95*S,17+max(tw(abrev(n),za,TIMES) for n in nomes)+.95*S]; X0s=[tela['x0']]*2 if tela else X0s; Q=P.a_mao(mao.replace('/',','),B[0],0)[0][1][0] if mao else quebra(B,keys,S,X0s); n=len(B[0])
     def desenha(si,tops,hps):
         a,b=Q[si]; P.X0=X0s[si>0]; out=[]; sy=[]; novos=[]; cab=[P.cabeca(k,a==0,B[0][a].left=='repeat',B[0][a].tm) for k in ks[a]]; cab=(max(c[0] for c in cab),max(c[1] for c in cab))
@@ -84,20 +84,21 @@ def fazer(r,titulo,saida,S=13.5,sub=None,grupos=None,rotulo='Grade transposta',b
             gaps.append(max(s+(1.25 if dono[k]==dono[k+1] else 1.5)*(S if s==v.S else (s+v.S)/2),need))
         med.append((max([0]+[sy[0].top-k[2] for k in sy[0].ink]),gaps,max([sy[-1].S]+[k[3]-sy[-1].top for k in sy[-1].ink])))
     if tela:
-        alt=tela['y1']-tela['y0']; sob=[alt-m[0]-sum(m[1])-m[2] for m in med]; R=dict(S=S,esc=esc,sobra=min(sob)/S,med=[[m[0]/S,[g/S for g in m[1]],m[2]/S] for m in med],telas=[],ops=[])
+        J=tela.get('so') or list(range(len(Q))); alt=tela['y1']-tela['y0']; mj=[med[j] for j in J]; sob=[alt-m[0]-sum(m[1])-m[2] for m in mj]; R=dict(S=S,esc=esc,sobra=min(sob)/S,med=[[m[0]/S,[g/S for g in m[1]],m[2]/S] for m in mj],telas=[],ops=[])      # so: só estas linhas (as outras saem de outra formação)
         if min(sob)>=0:
-            meio=lambda v:sorted(v)[len(v)//2]; vao=[meio([m[1][k] for m in med]) for k in range(np-1)]; c0,b0=meio([m[0] for m in med]),meio([m[2] for m in med]); un=max(0,alt-c0-b0-sum(vao))/(np+1); fixo=[tela['y0']+c0+un]
+            meio=lambda v:sorted(v)[len(v)//2]; vao=[meio([m[1][k] for m in mj]) for k in range(np-1)]; c0,b0=meio([m[0] for m in mj]),meio([m[2] for m in mj]); un=max(0,alt-c0-b0-sum(vao))/(np+1); fixo=[tela['y0']+c0+un]
             for g in vao: fixo.append(fixo[-1]+g+un)      # lugar normal de cada pauta; cada tela só sai dele o necessário
-            for si in range(len(Q)):
+            for si in J:
                 tops=encaixa(fixo,med[si][1],tela['y0']+med[si][0],tela['y1']-med[si][2]); o,sy,_=desenha(si,tops,est[si]); a,b=Q[si]; N=[]
                 for i in range(np):
                     for m in B[i][a:b]:
                         for e in (m.ev+m.ev2 if m.kind=='N' else []):
-                            for h in e.heads: N.append(dict(p=i,c=m.i+1,on=float(e.on),d=float(e.d),k=h.k,x=h.xh,y=sy[i].Y(h.k),g=h.x or e.head,ini=not h.te,fim=not h.ts,apo=bool(e.apo),art=''.join(e.arts),queda=bool(e.falloff),S=sy[i].S))
+                            for h in e.heads: N.append(dict(p=i,c=m.i+1,on=float(e.on),d=float(e.d),k=h.k,x=h.xh,y=sy[i].Y(h.k),g=h.x or e.head,ini=not h.te,fim=not h.ts,apo=0,art=''.join(e.arts),queda=bool(e.falloff),S=sy[i].S))
+                            for j,h in enumerate(e.apo or []): N.append(dict(p=i,c=m.i+1,on=float(e.on),d=0.,k=h.k,x=h.xh,y=sy[i].Y(h.k),g='œ',ini=True,fim=True,apo=len(e.apo)-j,art='',queda=False,S=h.zh))      # apojaturas: apo = quantas faltam até a nota principal
                 R['telas'].append(dict(c0=B[0][a].i+1,c1=B[0][b-1].i+B[0][b-1].n,bar=[dict(c=m.i+1,n=m.n,xb=m.xb,xl=m.xl,xr=m.xr,col=sorted([float(t),m.xl+(u+v*m.f)*S] for t,(u,v) in (m.col or {}).items())) for m in B[0][a:b]],tops=tops,alt=[s.S for s in sy],notas=N)); R['ops'].append(o)
             # três camadas: linhas da pauta (mais grossas que no papel), o resto do desenho e só as cabeças de nota
             fio=tela.get('fio',1.7); linha=lambda o:o[0]=='l' and o[2]==o[4] and o[5]<=.0157*S; fino=lambda o:o[:4]+(max(o[4],1.2*fio),)+o[5:] if o[0]=='path' and o[3] and not o[2] else o
-            for sufixo,cam in(('_linhas',[[o[:5]+(fio*min(1,o[5]/(.0156*S)+.15),)+o[6:] for o in q if linha(o)] for q in R['ops']]),('',[[fino(o) for o in q if not linha(o)] for q in R['ops']]),('_notas',[[('g',n['g'],n['x'],n['y'],n['S'],0) for n in t['notas']] for t in R['telas']])): P.write([O(W=P.W,H=P.H,S=S)]*len(Q),cam,saida.replace('.pdf',sufixo+'.pdf'),f'{titulo} - Tela','Tela','')
+            for sufixo,cam in(('_linhas',[[o[:5]+(fio*min(1,o[5]/(.0156*S)+.15),)+o[6:] for o in q if linha(o)] for q in R['ops']]),('',[[fino(o) for o in q if not linha(o)] for q in R['ops']]),('_notas',[[('g',n['g'],n['x'],n['y'],n['S'],0) for n in t['notas']] for t in R['telas']])): P.write([O(W=P.W,H=P.H,S=S)]*len(J),cam,saida.replace('.pdf',sufixo+'.pdf'),f'{titulo} - Tela','Tela','')
         P.W,P.H,P.X0,P.X1,P.CIF=antes; return R
     alt=[m[0]+sum(m[1])+m[2] for m in med]; SEP=.9*S; topo=lambda p:112 if p==0 else 34; BASE=812; m=len(Q)
     # páginas: o menor número, com sobras parecidas

@@ -199,7 +199,25 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - As duas cores saem do mesmo desenho, montado como luz sobre preto. Para o branco, as cores entram pelo complemento e o quadro pronto é invertido, então as duas versões têm os mesmos tempos.
   No branco o dourado precisa ser mais escuro (214,120,0) e as linhas da pauta um pouco mais fortes, senão somem na tela do celular.
 - Nomes de instrumento com inicial maiúscula em todo texto do vídeo: Flauta, Trompete, Sax Tenor, Trombone, Piano, Baixo e Bateria.
+- **Só entram na tela as pautas de quem toca nela.** Tirar as outras partes do MusicXML antes de `fazer` e gravar com `tela=dict(..., so=[telas])`; as linhas continuam as da grade inteira.
+  Compasso em que os metais só descansam vai para uma tela sem eles, e a entrada deles (com a anacruse) abre a tela seguinte. Assim a pauta fica bem maior.
+- Tamanho da pauta em 2560x1440: até 8 pautas, 60 a 65 px; 9 pautas, 48 px; 11 pautas, 43 px (38 px só onde há muita linha suplementar). Cozinha a 75% dos sopros nas telas mistas.
+  Telas vizinhas com a mesma formação dividem o mesmo tamanho e a mesma posição das pautas.
+- `partpdf.AR=.2` dá mais respiro entre bandeirola, pausa e acidente vizinhos. É só para a tela: com o valor de fábrica (0) os PDFs saem idênticos aos de antes.
+- Compasso que abre linha em `--linhas` sempre abre bloco, mesmo que todas as pautas descansem nele. Os números de `--linhas` são a posição no arquivo: com anacruse (compasso 0), é o número impresso mais 1.
+- Apojatura também acende: na lista ela vem com `apo` (quantas faltam até a nota principal); a principal vem com `apo=0`.
+  Quando ela abre uma tela, soa antes da virada: acender já na tela que está entrando.
 - Conferir no arquivo pronto, não no desenho: ler os quadros, achar em qual deles cada cabeça acende e comparar com a partitura e com o ataque ouvido no áudio do próprio vídeo.
+  Semibreve e mínima são ocas: se o medidor acusar uma delas apagada, olhar o quadro antes de mexer.
+
+### Som do vídeo (instrumentos gravados, não sintetizador de fábrica)
+- Sopros: notas gravadas de músicos (TinySOL e Good-sounds) ligadas de verdade nas ligaduras, com vibrato e ar; piano elétrico e baixo: NSynth; bateria: DRSKit; sala: resposta medida em Detmold. Tudo CC BY 4.0, com crédito no vídeo e na descrição.
+- Um músico de sopro toca uma nota por vez: onde a parte tem duas notas juntas (div.), a segunda vai para um segundo músico. Sem isso a afinação medida sai errada em meio tom ou mais.
+- Volume de cada peça da bateria: medir no disco, faixa por faixa, em relação à caixa. O chimbal costuma ficar 10 a 16 dB abaixo dela; mais alto que isso já soa artificial.
+- Provas: afinação e ataque nota por nota em cada faixa (mediana de até 6 centésimos de semitom e 15 ms), equilíbrio por seção contra o disco, estalos, e um classificador de sons para ver se cada timbre é reconhecido como o instrumento.
+  Glissando escrito aparece como nota desafinada na medida: conferir na partitura antes de corrigir.
+- Áudio do vídeo em AAC: `-b:a 448k -aac_pns 0 -aac_is 0 -cutoff 20000`. Com 320k no padrão do ffmpeg, uma mistura a -1,3 dB passou de 0 dB depois de comprimida. Medir o pico real no `.mp4` pronto (até -1 dB) e o volume (-14 LUFS).
+- Tirar um instrumento da grade (por exemplo a guitarra): refazer a grade em PDF, `.musicxml` e `.notion`; as partes dos outros instrumentos não mudam.
 
 ### Como o Notion lê o arquivo
 Testado no aplicativo (Fender Notion 3.6, em português), abrindo, tocando e exportando de volta.
