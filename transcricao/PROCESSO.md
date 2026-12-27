@@ -17,6 +17,11 @@ Um único arquivo **`<Música> - Grade.musicxml`** (MusicXML 3.0) com as 3 parte
 - **Pausas de vários compassos** (o "8", "16"...) são expandidas compasso a compasso, e as 3 partes precisam ter **o mesmo número de compassos**. Os números de compasso no início de cada sistema do PDF servem de checagem.
 - Textos de seção: intro, solo, refrão, ponte... Também barras duplas, ritornelos, casas 1/2, barra final.
 - Dinâmicas (mf, f, mp...), crescendo/decrescendo, acento, staccato, tenuto, marcato, fermata, ligaduras, apojaturas, glissando, scoop e falloff.
+- **Dó♯ em vez de ré♭ e fá♯ em vez de sol♭**, sempre: na armadura, nas notas e nas cifras.
+  - Música em dó♯ maior: 7 sustenidos (`K7`), não 5 bemóis. Em fá♯ maior: 6 sustenidos, não 6 bemóis. As outras notas do tom acompanham: lá♯, ré♯, sol♯.
+  - Trompete e sax tenor nesse mesmo tom ficam em mi♭ (3 bemóis), que é a escrita deles um tom acima; o ré♭ que aparecer solto vira dó♯.
+  - Cifra com nome simples continua simples: F7, Fm7, C7 e B7, nunca E♯7 ou B♯7. A nota segue a cifra onde ela manda: fá♮ na sétima do G7, dó♮ no baixo do C7.
+  - Depois de trocar os nomes, comparar o arquivo antes e depois: altura que soa, início, duração, ligaduras, articulações e dinâmica têm que dar zero diferenças.
 
 ## Passo a passo (o que eu faço com cada PDF novo)
 1. `split.py parte.pdf pasta/` corta cada sistema ampliado para ler com precisão.
@@ -190,6 +195,9 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Quem acende a nota é a lista, não a imagem: cada cabeça recebe o segundo em que aquele instrumento toca no áudio. Nota ligada continua acesa até o fim da ligadura.
 - Rasterizar com folga (3x) e reduzir; em 72 dpi direto, as linhas da pauta saem com brilho diferente umas das outras.
 - Troca de tela: a tela seguinte entra atrás do cursor durante o último compasso, e esse compasso só some depois da barra. Quem toca junto lê sem buraco.
+- Fundo preto ou branco: o desenho é um só, montado como luz sobre preto. Para o branco, as cores entram pelo complemento e o quadro pronto é invertido, então as duas versões têm os mesmos tempos.
+  No branco o dourado precisa ser mais escuro (218,128,0) e as linhas da pauta um pouco mais fortes, senão somem na tela do celular.
+- Nomes de instrumento com inicial maiúscula em todo texto do vídeo: Flauta, Trompete, Sax Tenor, Trombone, Piano, Baixo e Bateria.
 - Conferir no arquivo pronto, não no desenho: ler os quadros, achar em qual deles cada cabeça acende e comparar com a partitura e com o ataque ouvido no áudio do próprio vídeo.
 
 ### Como o Notion lê o arquivo
