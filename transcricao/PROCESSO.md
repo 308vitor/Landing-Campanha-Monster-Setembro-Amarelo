@@ -175,6 +175,7 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - `RF` é pausa de compasso inteiro com fermata, para quem já parou enquanto a última nota de outro instrumento ainda soa. `T5/8` sai com as barras em 2+2+1.
 - Cifras com 11ª e 13ª valem no texto: `[Gm7(9,11)]`.
 - `| abrev=S. Ten.` é o nome curto nos sistemas seguintes. `| gliss=linha` escreve o glissando só com a linha (ver o Notion, abaixo).
+  `| som=piano acústico` escolhe o som da pauta: sem isso, "Piano" entra como piano elétrico. Conferir na gravação qual dos dois é (o elétrico quase não cai nos primeiros 0,2 s).
 - Semicolcheia suingada: medir em que fração do tempo cai cada uma (por exemplo .30/.50/.79 em vez de .25/.50/.75), instrumento por instrumento.
   Escrever semicolcheias normais com o aviso no começo ("semicolcheias levemente suingadas") e usar os valores medidos só no áudio.
 - Áudio de demonstração de música sem clique: andamento fixo, igual ao da partitura, com um compasso de contagem. Do disco vêm o suingue, o volume de cada seção,
@@ -184,7 +185,7 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 ### Como o Notion lê o arquivo
 Testado no aplicativo (Fender Notion 3.6, em português), abrindo, tocando e exportando de volta.
 - **Instrumento**: ele usa o primeiro `score-instrument` da parte e procura pelo nome traduzido ou pelo código universal do `instrument-sound`. O que não acha vira piano.
-  O programa GM é ignorado. Códigos que funcionam: `pluck.bass.electric`, `pluck.guitar.electric`, `keyboard.piano.electric`, `voice.vocals`, `drum.group.set`.
+  O programa GM é ignorado. Códigos que funcionam: `pluck.bass.electric`, `pluck.guitar.electric`, `keyboard.piano.electric`, `keyboard.piano.grand`, `voice.vocals`, `drum.group.set`.
 - **Bateria**: um instrumento só, "Bateria". Com um instrumento por peça (o jeito do MuseScore) ele fica com o primeiro da lista e a pauta inteira toca com um som só.
   A peça sai da linha e da cabeça da nota: fá4 bumbo, dó5 caixa, lá4 surdo, ré5 e mi5 tons; em x, ré4 chimbal no pé, sol5 chimbal, fá5 condução, lá5 ataque.
   Chimbal aberto é o sol5 em x com `<technical><harmonic/>`, que ele desenha como bolinha. `open-string` ele ignora.

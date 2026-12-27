@@ -26,7 +26,8 @@ Cada parte começa com:
     @part Bateria   | clef=P                          bateria: bd bumbo, sn caixa, hh chimbal fechado, ho aberto, hf no pé,
                                                       rd condução, cr ataque, t1 t2 t3 tons (agudo, médio, surdo)
 (key = armadura ESCRITA da parte; alturas sempre ESCRITAS, como aparecem no PDF; "| abrev=S. Ten." é o nome curto dos sistemas seguintes;
- "| gliss=linha" troca o glissando com texto pela linha simples: no Notion a palavra "gliss." alarga o compasso inteiro da grade)
+ "| gliss=linha" troca o glissando com texto pela linha simples: no Notion a palavra "gliss." alarga o compasso inteiro da grade;
+ "| som=piano acústico" escolhe o som que o programa toca: sem isso, a pauta de piano entra como piano elétrico)
 
 Depois, compassos separados por "|". Linhas começando com # são comentários.
 Opcionalmente "%60" dentro de um compasso afirma que ele é o compasso 60 (checagem com o PDF).
@@ -144,6 +145,7 @@ class Part:
         self.clef = 'G2'
         self.clef2 = None
         self.abrev = None
+        self.som = None
         self.gliss = 'glissando'
         self.key = 0
         self.transpose = None
@@ -155,6 +157,8 @@ class Part:
                 self.clef2 = v
             elif k == 'abrev':
                 self.abrev = v
+            elif k == 'som':
+                self.som = v
             elif k == 'gliss':
                 self.gliss = {'linha': 'slide', 'texto': 'glissando'}[v]
             elif k == 'key':
@@ -479,12 +483,12 @@ def emit(head, parts, built):
     # não acha vira piano ("Baixo elétrico" virava). Nos metais vale o nome dele; na base, o código. Programa GM ele ignora.
     # O "En Bb" depois do nome é uma chave dele ("Exibir Tom do Instrumento") que o MusicXML não alcança: ver PROCESSO.md.
     sounds = {'sax alto': ('Sax alto (orq.)',) * 2, 'sax': ('Sax tenor (Jazz)',) * 2, 'trompete': ('Trompete',) * 2, 'trombone': ('Trombone',) * 2,
-              'flauta': ('Flauta',) * 2, 'piano': ('Piano elétrico', 'keyboard.piano.electric'), 'guitarra': ('Guitarra elétrica', 'pluck.guitar.electric'),
+              'flauta': ('Flauta',) * 2, 'piano acústico': ('Piano', 'keyboard.piano.grand'), 'piano': ('Piano elétrico', 'keyboard.piano.electric'), 'guitarra': ('Guitarra elétrica', 'pluck.guitar.electric'),
               'baixo': ('Baixo elétrico', 'pluck.bass.electric'), 'voz': ('Voz', 'voice.vocals')}
     for i, p in enumerate(parts, 1):
         # Bateria é um instrumento só, como o Notion exporta: a peça ele tira da linha e da cabeça da nota (PERC). Com um
         # instrumento por peça ele ficava com o primeiro ("Bumbo") e a pauta inteira tocava com um som só.
-        nome, snd = ('Bateria', 'drum.group.set') if p.perc else next((v for k, v in sounds.items() if k in p.name.lower()), (p.name, p.name))
+        nome, snd = ('Bateria', 'drum.group.set') if p.perc else sounds[p.som.lower()] if p.som else next((v for k, v in sounds.items() if k in p.name.lower()), (p.name, p.name))
         canal = 10 if p.perc else i + (i >= 10)          # o 10 é o da bateria
         w(f'    <score-part id="P{i}"><part-name>{escape(p.name)}</part-name>' + (f'<part-abbreviation>{escape(p.abrev)}</part-abbreviation>' if p.abrev else '') +
           f'<score-instrument id="P{i}-I1"><instrument-name>{escape(nome)}</instrument-name><instrument-sound>{escape(snd)}</instrument-sound></score-instrument>'
