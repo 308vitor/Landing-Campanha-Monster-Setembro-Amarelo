@@ -20,8 +20,11 @@ Um único arquivo **`<Música> - Grade.musicxml`** (MusicXML 3.0) com as 3 parte
 - **Dó♯ em vez de ré♭ e fá♯ em vez de sol♭**, sempre: na armadura, nas notas e nas cifras.
   - Música em dó♯ maior: 7 sustenidos (`K7`), não 5 bemóis. Em fá♯ maior: 6 sustenidos, não 6 bemóis. As outras notas do tom acompanham: lá♯, ré♯, sol♯.
   - Trompete e sax tenor nesse mesmo tom ficam em mi♭ (3 bemóis), que é a escrita deles um tom acima; o ré♭ que aparecer solto vira dó♯.
+  - **Dó♮ em vez de si♯ e fá♮ em vez de mi♯** quando o si♯ ou o mi♯ não está na clave. Com 6 sustenidos o mi♯ já é da clave e fica; com 7, o si♯ também.
+    `python3 grafia.py entrada.grade.txt saida.grade.txt` troca tudo e refaz os acidentes do compasso. Só trocar a nota não basta: o acidente que ela deixava para as notas seguintes some junto. Provar depois que nenhuma nota mudou de som.
   - Cifra com nome simples continua simples: F7, Fm7, C7 e B7, nunca E♯7 ou B♯7. A nota segue a cifra onde ela manda: fá♮ na sétima do G7, dó♮ no baixo do C7.
   - Depois de trocar os nomes, comparar o arquivo antes e depois: altura que soa, início, duração, ligaduras, articulações e dinâmica têm que dar zero diferenças.
+- **"Groove"**, nunca "Vamp", no nome das seções em que a base repete.
 
 ## Passo a passo (o que eu faço com cada PDF novo)
 1. `split.py parte.pdf pasta/` corta cada sistema ampliado para ler com precisão.
@@ -156,6 +159,10 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
   oitava abaixo deixa o canto quente e o naipe por cima; oitava acima, com a flauta uma oitava além, serve para a última vez.
   Quem não está com a melodia toca as linhas de sopro do disco. Resposta nova só onde o disco deixa espaço, com o motivo da própria música, e dizer na entrega quais compassos são do disco e quais são novos.
 
+- **Voz escondida uma oitava abaixo**: um instrumento com surdina dobrando a flauta passa por "segunda flauta". Conferir os múltiplos ímpares da metade da frequência: se aparecem, tem alguém uma oitava abaixo.
+  Trompete ou flugelhorn com surdina tem pouca energia entre 1,4 e 4 kHz (uns 15 a 20 dB abaixo do aberto). Se os trompetes do naipe tocam outra linha ao mesmo tempo, é mais um músico e pede pauta própria.
+- **Flugelhorn**: lê em si♭ como o trompete; no Notion toca com o som do trompete (a surdina escrita não muda o som).
+
 ### Base (piano, guitarra, baixo e bateria) e grade da banda inteira
 - Texto: `clef2=F4` abre a segunda pauta do piano e `&&` separa as mãos; `&` separa duas vozes na mesma pauta; `clef=P` é bateria
   (`bd sn hh ho hf rd cr t1 t2 t3`); `X` é cabeça em x (nota abafada) e `G` é nota-fantasma, entre parênteses. Guitarra e baixo levam `transpose=0,0,-1`.
@@ -249,6 +256,10 @@ Testado no aplicativo (Fender Notion 3.6, em português), abrindo, tocando e exp
 - **Nome do arquivo exportado**: ele corta no primeiro ponto ("Mr. X" vira "Mr"), então o nome do arquivo não leva ponto; o título na folha pode levar.
   Exportar com o mesmo nome do documento aberto não faz nada, e se já existe um arquivo com aquele nome ele grava "nome(2)", que fica guardado dentro do documento. Apagar a versão antiga antes.
 - Prova do `.notion`: abrir de novo, exportar MusicXML e MIDI e comparar nota por nota com a partitura, junto com os nomes, as armaduras e o som de cada peça da bateria.
+
+- **Corrigir um `.notion` pronto sem refazer a página**: o arquivo é uma fila de blocos (nome de 4 letras, tamanho, conteúdo). Texto de seção em `REHR`, texto solto em `TEXT`, altura em `NOTS`/`pith` e `TTIE`/`apch`
+  (nota da escala x 100, mais 0 natural, 10 sustenido, 30 bemol; dó4 = 5000, sempre em som real). Cada pauta começa com `part`, número e quantidade de blocos: tirar um bloco sem baixar a quantidade corrompe o arquivo.
+  Dá para trocar uma pauta inteira pela de outro documento, renumerando os `scjn`. Reabrir e comparar nota por nota sempre.
 
 ### Voz (melodia cantada)
 - Medir o canto na voz isolada com dois rastreadores de altura diferentes (pYIN e CREPE). Só vale a nota em que os dois concordam; onde discordam, olhar o espectro ampliado.

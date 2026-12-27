@@ -5,7 +5,7 @@ import argparse,math,xml.etree.ElementTree as ET
 import partpdf as P
 from partpdf import O,tw,chars,TIMES,LL,DBL,TQ
 DIN={'sf','ß','F','P','f','p','ƒ','Í','pp','<'}
-ABREV={'Flauta':'Fl.','Trompete':'Tpt.','Sax Alto':'S. Alto','Sax Tenor':'S. Ten.','Trombone':'Tbn.','Guitarra':'Guit.','Piano':'Pno.','Baixo':'Bx.','Bateria':'Bat.'}
+ABREV={'Flauta':'Fl.','Trompete':'Tpt.','Flugelhorn':'Flug.','Sax Alto':'S. Alto','Sax Tenor':'S. Ten.','Trombone':'Tbn.','Guitarra':'Guit.','Piano':'Pno.','Baixo':'Bx.','Bateria':'Bat.'}
 def abrev(n):
     b,_,d=n.rpartition(' '); return f'{ABREV.get(b,b)} {d}' if d.isdigit() else ABREV.get(n,n)
 def armaduras(B,keys):

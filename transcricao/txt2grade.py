@@ -482,7 +482,7 @@ def emit(head, parts, built):
     # O Notion acha o instrumento pelo instrument-name traduzido ou pelo código universal do instrument-sound; o que ele
     # não acha vira piano ("Baixo elétrico" virava). Nos metais vale o nome dele; na base, o código. Programa GM ele ignora.
     # O "En Bb" depois do nome é uma chave dele ("Exibir Tom do Instrumento") que o MusicXML não alcança: ver PROCESSO.md.
-    sounds = {'sax alto': ('Sax alto (orq.)',) * 2, 'sax': ('Sax tenor (Jazz)',) * 2, 'trompete': ('Trompete',) * 2, 'trombone': ('Trombone',) * 2,
+    sounds = {'sax alto': ('Sax alto (orq.)',) * 2, 'sax': ('Sax tenor (Jazz)',) * 2, 'trompete': ('Trompete',) * 2, 'flugelhorn': ('Trompete',) * 2, 'trombone': ('Trombone',) * 2,
               'flauta': ('Flauta',) * 2, 'piano acústico': ('Piano', 'keyboard.piano.grand'), 'piano': ('Piano elétrico', 'keyboard.piano.electric'), 'guitarra': ('Guitarra elétrica', 'pluck.guitar.electric'),
               'baixo': ('Baixo elétrico', 'pluck.bass.electric'), 'voz': ('Voz', 'voice.vocals')}
     for i, p in enumerate(parts, 1):
