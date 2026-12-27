@@ -195,7 +195,8 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
 - Quem acende a nota é a lista, não a imagem: cada cabeça recebe o segundo em que aquele instrumento toca no áudio. Nota ligada continua acesa até o fim da ligadura.
 - Rasterizar com folga (3x) e reduzir; em 72 dpi direto, as linhas da pauta saem com brilho diferente umas das outras.
 - Troca de tela: a tela seguinte entra atrás do cursor durante o último compasso, e esse compasso só some depois da barra. Quem toca junto lê sem buraco.
-- Fundo preto ou branco: o desenho é um só, montado como luz sobre preto. Para o branco, as cores entram pelo complemento e o quadro pronto é invertido, então as duas versões têm os mesmos tempos.
+- **Padrão do canal: fundo preto** (escolhido depois de comparar as duas versões da mesma música). Só gravar a versão branca se pedirem.
+- As duas cores saem do mesmo desenho, montado como luz sobre preto. Para o branco, as cores entram pelo complemento e o quadro pronto é invertido, então as duas versões têm os mesmos tempos.
   No branco o dourado precisa ser mais escuro (214,120,0) e as linhas da pauta um pouco mais fortes, senão somem na tela do celular.
 - Nomes de instrumento com inicial maiúscula em todo texto do vídeo: Flauta, Trompete, Sax Tenor, Trombone, Piano, Baixo e Bateria.
 - Conferir no arquivo pronto, não no desenho: ler os quadros, achar em qual deles cada cabeça acende e comparar com a partitura e com o ataque ouvido no áudio do próprio vídeo.
