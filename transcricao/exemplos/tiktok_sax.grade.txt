@@ -1,0 +1,89 @@
+title: Medley Tik Tok
+time: 4/4
+
+@part Sax Tenor | clef=G2 | key=5 | transpose=-8,-14
+REG dbl |
+e4/4^ r/4 c4/4^ r/4 |
+e4/4^ r/4 r/2 |
+rs @"TOCA O TROMPETE CAIO DJ" "SOLO TROMPETE" g4/4 b4/8 c5/8 g:c5/16 d5/4 c5/8 b4/8 |
+g4/4 g:c5/16 d5/8 e5/8 d5/4 c5/8 b4/8 |
+g4/4 b4/8 c5/8 b4/8 c5/8 b4/8 c5/8 |
+g:c5/16 d5/4 c5/8 b4/8 g4/4 r/4 re |
+REG dbl |
+K-1 @"MALVADA" R*4 dbl |
+"SOLO SAX TENOR" $SA |
+$SB |
+$SA |
+$SD dbl |
+R*8 dbl |
+R*14 |
+d4/4' d4/4' d4/4' d4/4' |
+c4/4' r/4 r/2 dbl |
+R*4 dbl |
+R*4 |
+rs "SOLI NAIPE" $SA |
+$SB |
+d4/8' a4/16 a4/16 r/16 a4/16 a4/8' bb4/8' g4/16 g4/16 r/16 g4/16 a4/8' |
+$SD re |
+"regência:" r/2 b4/4X=3 b4/4X=4 dbl |
+K3 @"NOVINHA HAM" $NH |
+$NH |
+$NH |
+$NH |
+$NH |
+$NH |
+$NH |
+$NH dbl |
+R*2 dbl |
+R*4 dbl |
+R*8 dbl |
+$N2 |
+$N2 |
+$N2 |
+$N2 |
+$N2 |
+$N2 |
+$N2 |
+$N2 dbl |
+$N3 |
+$N3 |
+$N3 |
+$N3 |
+$N3 |
+T2/4 f5/8' f5/16( g5/16 a5/16 g5/16 f5/8') dbl |
+T4/4 REG dbl |
+K1 @"SENTA DANADA" R*2 dbl |
+$D1 |
+$D1 |
+$D2 |
+$D3 |
+$D4 |
+$D3 |
+$D5 |
+$D6 dbl |
+e4/4_ r/4 r/2 |
+R*7 dbl |
+R*9 dbl |
+R*16 dbl |
+$D1 |
+$D1 |
+$D2 |
+$D3 |
+$D4 |
+$D3 |
+$D5 |
+$D6 |
+dim e4/2. r/4 hp/ dbl |
+K3 @"TOMA TOMA, VAPO VAPO" R*8 dbl |
+R*8 dbl |
+R*8 dbl |
+R*16 dbl |
+$T1 |
+$T2 |
+$T3 |
+d5/8^ f4/8^ b4/8^ c5/8^ d5/8^ f4/8^ b4/8^ d5/8^ |
+$T1 |
+$T2 |
+d5/8^ f4/8^ b4/8^ c5/8^ d5/8^ f4/8^ b4/8^ d5/8^ |
+c5/8^ f4/8^ a4/8^ b4/8^ c5/8^ b4/8^ a4/8^ b4/8^ |
+f4/4_> r/4 r/2 fin |

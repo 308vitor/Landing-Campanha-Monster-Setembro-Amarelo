@@ -1,0 +1,340 @@
+# Medley Acelera Aê / Festa / Sorte Grande (Ivete) - folha "Bb", só a escrita impressa (sem os rabiscos)
+title: Medley Ivete (Acelera Aê - Festa - Sorte Grande)
+time: 4/4
+beams: half
+
+@part Sax Tenor | clef=G2 | key=-2 | transpose=-8,-14
+%1 @"Acelera Aê" R*4 dbl |
+%5 R*3 dbl |
+%8 e5/4. d5/4. b4/4' |
+%9 g4/8 g4' r/4 r/2 |
+%10 R |
+%11 g5/8 g5' r/4 r/2 |
+%12 r/4 e5/8. d5/16 r/16 c5 b4 b4 c5/8' r/8 dbl |
+%13 R*4 dbl |
+%17 R*3 dbl |
+%20 r/4 r/8 c5/8~ c5 c#5 d5 r |
+%21 R |
+%22 r/2 r/8 g5/4.D |
+%23 R*2 dbl |
+%25 R*3 |
+%28 !sf a5/1 |
+%29 b5/4' a5' r/4 f5/8. g5/16 |
+%30 rs r/4 r/8 d5' b5/16 b5 r g5 r/4 |
+%31 R |
+%32 r/4 r/8 d5' b5/16 b5 r g5 r/8 d5' |
+%33 f5/16 g5 r/8 r/4 r/2 |
+%34 R*2 dbl |
+%36 v1 r/2 r/4 d5/16( c5) b4 g4 |
+%37 R re v1e |
+%38 v2 v2o r/2 d5/16 c5 b4 r c5 b4 g4 r |
+%39 R |
+%40 r/4 r/8 g4 b4 b4 g4 r |
+%41 R |
+%42 r/4 r/8 g4 b4 b4 g4 r |
+%43 R |
+%44 r/4 r/8 g4 b4 b4 g4 r |
+%45 b5/4' b5' b5' b5' |
+%46 a5/4' a5/8 r/16 g5/16~ g5/8 g#5 a5 r |
+%47 b5/4' a5' g5' f5/8. g5/16 |
+%48 rs r/4 r/8 d5' b5/16 b5 r g5 r/4 |
+%49 R |
+%50 r/4 r/8 d5' b5/16 b5 r g5 r/8 d5' |
+%51 f5/16 g5 r/8 r/4 r/2 |
+%52 v1 R*2 dbl |
+%54 r/2 r/4 d5/16( c5) b4 g4 |
+%55 R re v1e |
+%56 v2 v2o R |
+%57 r/2 r/4 r/8. f5/16~ |
+%58 f5/8 en5 eb5 d5 c#5/8. cn5/16~ c5/8 bn4~ |
+%59 b4/8 bb4 a4 g#4 gn4/8. g#4/16~ g4/8 bn4~ dbl |
+%60 K5 !sf b4/1 dbl |
+%61 @"Festa" "guitarra base" R*2 dbl |
+%63 f5/4 an5/8 e5/4. a5/8 eb5/8~ |
+%64 e5/4 an5/8 dn5/4. <d5 b5>/8 <d#5 b#5>/8 |
+%65 cresc <e5 c6>/2. r/4 hp/ dbl |
+%66 "“Festa no gueto...”" R*4 dbl |
+%70 R*3 |
+%73 r/2 {3 e5/4 e5 e5 } |
+%74 R*3 |
+%77 r/2 r/16 b4/8' r/16 e5/8' r/8 |
+%78 R*3 dbl |
+%81 r/4 c5/16 d5 e5/8' r/8 c5/16 d5 e5 an5 b5/8' |
+%82 r/4 d5/8. c5/2 r/16 |
+%83 r/4 f5/8. e5/2 r/16 |
+%84 r/4 b5/8. a5/2 r/16 |
+%85 a4/4 a4 b4 b4/8 b4/16 c5 |
+%86 e5/8 r r/4 r/2 |
+%87 R*3 |
+%90 dn5/4 c5 b4/8. b4/16 b4 e5/8 c5/16 |
+%91 e5/8' r e5/4D r/2 |
+%92 R*2 dbl |
+%94 r/2 r/4 r/8 b4/16 d5 |
+%95 e5/4D r/4 r/2 |
+%96 R*2 dbl |
+%98 dn5/4 c5 b4/8. b4/16 b4 e5/8 c5/16 |
+%99 e5/8' r e5/4D r/2 dbl |
+%100 R*2 dbl |
+%102 r/2 a5/4 b5 dbl |
+%103 K4 @"Sorte Grande" "bateria" R*12 dbl |
+%115 "“Poeira...”" R*7 dbl |
+%122 SEGNO "intro" r/2 e4/16 f4 g4 a4 b4 c5 d5 e5 |
+%123 f5/2 r/8 f5 r f5~ |
+%124 f5/2 r |
+%125 e5/2 r/8 e5 r e5~ |
+%126 e5/2 r |
+%127 f5/2 r/8 f5 r f5~ |
+%128 f5/2 r |
+%129 e5/2 r/8 e5 r e5~ "To Coda" dbl |
+%130 e5/2 r/8 b4/16 b4 c5 e5 r/8 dbl |
+%131 "“A minha sorte...”" R*8 dbl |
+%139 r/2 e5/8. d5/16 r/4 |
+%140 r/2 e5/8. d5/16 r/4 |
+%141 r/4 g5/8 e5' a5/8. g5/16 r/4 |
+%142 r/4 g5/8 e5' a5/8. g5/16 r/4 |
+%143 r/2 e5/8. d5/16 r/4 |
+%144 r/2 e5/8. d5/16 r/4 |
+%145 r/4 g5/8 e5' a5/8. g5/16 r/4 |
+%146 r/4 g5/8 e5' a5/8. g5/16 r/8 g5/8O |
+%147 R*8 |
+%155 rs "“Poeira...”" r/2 r/8 b4' r e5~ |
+%156 e5/4 c5/8' r r/2 |
+%157 r/2 r/8 c5' r e4~ |
+%158 e4/1 |
+%159 R*3 dbl |
+%162 v1 b4/16 b4 c5 e5 r/4 r/2 re v1e |
+%163 v2 v2o R |
+%164 f5/4. g5/4. a5/4~ |
+%165 a5/8 b5~ b5/4 f5/8 g5 a5 b5 |
+%166 e5/2 r/8 c5' r e4~ |
+%167 e4/1 |
+%168 R*2 |
+%170 "D.S. al Coda" R dbl |
+%171 CODA e5/2 g5/16 a5 g5 f5 e5 dn5 c5 b4 |
+%172 <a4 f5>/2~ <a4 f5>/8 <a4 c6> <g4 b5> <f4 a5>~ |
+%173 <f4 a5>/2. r/4 |
+%174 <f4 d5>/4. <g4 e5>/8~ <g4 e5>/2F fin
+
+@part Trompete | clef=G2 | key=-2 | transpose=-1,-2
+%1 @"Acelera Aê" R*4 dbl |
+%5 R*3 dbl |
+%8 e5/4. d5/4. b4/4' |
+%9 g4/8 g4' r/4 r/2 |
+%10 R |
+%11 g5/8 g5' r/4 r/2 |
+%12 r/4 e5/8. d5/16 r/16 c5 b4 b4 c5/8' r/8 dbl |
+%13 R*4 dbl |
+%17 R*3 dbl |
+%20 r/4 r/8 c5/8~ c5 c#5 d5 r |
+%21 R |
+%22 r/2 r/8 g5/4.D |
+%23 R*2 dbl |
+%25 R*3 |
+%28 !sf a4/1 |
+%29 b4/4' a4' r/4 f4/8. g4/16 |
+%30 rs r/4 r/8 d4' b4/16 b4 r g4 r/4 |
+%31 R |
+%32 r/4 r/8 d4' b4/16 b4 r g4 r/8 d4' |
+%33 f4/16 g4 r/8 r/4 r/2 |
+%34 R*2 dbl |
+%36 v1 r/2 r/4 d5/16( c5) b4 g4 |
+%37 R re v1e |
+%38 v2 v2o r/2 d5/16 c5 b4 r c5 b4 g4 r |
+%39 R |
+%40 r/4 r/8 g4 b4 b4 g4 r |
+%41 R |
+%42 r/4 r/8 g4 b4 b4 g4 r |
+%43 R |
+%44 r/4 r/8 g4 b4 b4 g4 r |
+%45 b4/4' b4' b4' b4' |
+%46 a4/4' a4/8 r/16 g4/16~ g4/8 g#4 a4 r |
+%47 b4/4' a4' g4' f4/8. g4/16 |
+%48 rs r/4 r/8 d4' b4/16 b4 r g4 r/4 |
+%49 R |
+%50 r/4 r/8 d4' b4/16 b4 r g4 r/8 d4' |
+%51 f4/16 g4 r/8 r/4 r/2 |
+%52 v1 R*2 dbl |
+%54 r/2 r/4 d5/16( c5) b4 g4 |
+%55 R re v1e |
+%56 v2 v2o R |
+%57 r/2 r/4 r/8. f5/16~ |
+%58 f5/8 en5 eb5 d5 c#5/8. cn5/16~ c5/8 bn4~ |
+%59 b4/8 bb4 a4 g#4 gn4/8. g#4/16~ g4/8 bn4~ dbl |
+%60 K5 !sf b4/1 dbl |
+%61 @"Festa" "guitarra base" R*2 dbl |
+%63 f5/4 an5/8 e5/4. a5/8 eb5/8~ |
+%64 e5/4 an5/8 dn5/4. <d5 b5>/8 <d#5 b#5>/8 |
+%65 cresc <e5 c6>/2. r/4 hp/ dbl |
+%66 "“Festa no gueto...”" R*4 dbl |
+%70 R*3 |
+%73 r/2 {3 e5/4 e5 e5 } |
+%74 R*3 |
+%77 r/2 r/16 b4/8' r/16 e5/8' r/8 |
+%78 R*3 dbl |
+%81 r/4 c4/16 d4 e4/8' r/8 c4/16 d4 e4 an4 b4/8' |
+%82 r/4 f4/8. e4/2 r/16 |
+%83 r/4 b4/8. a4/2 r/16 |
+%84 r/4 d5/8. c5/2 r/16 |
+%85 a4/4 a4 b4 b4/8 b4/16 c5 |
+%86 e5/8 r r/4 r/2 |
+%87 R*3 |
+%90 dn5/4 c5 b4/8. b4/16 b4 e5/8 c5/16 |
+%91 e5/8' r e5/4D r/2 |
+%92 R*2 dbl |
+%94 r/2 r/4 r/8 b4/16 d5 |
+%95 e5/4D r/4 r/2 |
+%96 R*2 dbl |
+%98 dn5/4 c5 b4/8. b4/16 b4 e5/8 c5/16 |
+%99 e5/8' r e5/4D r/2 dbl |
+%100 R*2 dbl |
+%102 r/2 a4/4 b4 dbl |
+%103 K4 @"Sorte Grande" "bateria" R*12 dbl |
+%115 "“Poeira...”" R*7 dbl |
+%122 SEGNO "intro" r/2 e4/16 f4 g4 a4 b4 c5 d5 e5 |
+%123 f5/2 r/8 f5 r f5~ |
+%124 f5/2 r |
+%125 e5/2 r/8 e5 r e5~ |
+%126 e5/2 r |
+%127 f5/2 r/8 f5 r f5~ |
+%128 f5/2 r |
+%129 e5/2 r/8 e5 r e5~ "To Coda" dbl |
+%130 e5/2 r/8 b4/16 b4 c5 e5 r/8 dbl |
+%131 "“A minha sorte...”" R*8 dbl |
+%139 r/2 e5/8. d5/16 r/4 |
+%140 r/2 e5/8. d5/16 r/4 |
+%141 r/4 g5/8 e5' a5/8. g5/16 r/4 |
+%142 r/4 g5/8 e5' a5/8. g5/16 r/4 |
+%143 r/2 e5/8. d5/16 r/4 |
+%144 r/2 e5/8. d5/16 r/4 |
+%145 r/4 g5/8 e5' a5/8. g5/16 r/4 |
+%146 r/4 g5/8 e5' a5/8. g5/16 r/8 g5/8O |
+%147 R*8 |
+%155 rs "“Poeira...”" r/2 r/8 b4' r e5~ |
+%156 e5/4 c5/8' r r/2 |
+%157 r/2 r/8 c5' r e4~ |
+%158 e4/1 |
+%159 R*3 dbl |
+%162 v1 b4/16 b4 c5 e5 r/4 r/2 re v1e |
+%163 v2 v2o R |
+%164 f4/4. g4/4. a4/4~ |
+%165 a4/8 b4~ b4/4 f4/8 g4 a4 b4 |
+%166 e5/2 r/8 c5' r e4~ |
+%167 e4/1 |
+%168 R*2 |
+%170 "D.S. al Coda" R dbl |
+%171 CODA e5/2 g5/16 a5 g5 f5 e5 dn5 c5 b4 |
+%172 <a4 f5>/2~ <a4 f5>/8 <a4 c6> <g4 b5> <f4 a5>~ |
+%173 <f4 a5>/2. r/4 |
+%174 <f4 d5>/4. <g4 e5>/8~ <g4 e5>/2F fin
+
+@part Trombone | clef=F4 | key=-4
+%1 @"Acelera Aê" R*4 dbl |
+%5 R*3 dbl |
+%8 d4/4. c4/4. a3/4' |
+%9 f3/8 f3' r/4 r/2 |
+%10 R |
+%11 f4/8 f4' r/4 r/2 |
+%12 r/4 d4/8. c4/16 r/16 b3 a3 a3 b3/8' r/8 dbl |
+%13 R*4 dbl |
+%17 R*3 dbl |
+%20 r/4 r/8 b3/8~ b3 bn3 c4 r |
+%21 R |
+%22 r/2 r/8 f4/4.D |
+%23 R*2 dbl |
+%25 R*3 |
+%28 !sf g4/1 |
+%29 a4/4' g4' r/4 e4/8. f4/16 |
+%30 rs r/4 r/8 c4' a4/16 a4 r f4 r/4 |
+%31 R |
+%32 r/4 r/8 c4' a4/16 a4 r f4 r/8 c4' |
+%33 e4/16 f4 r/8 r/4 r/2 |
+%34 R*2 dbl |
+%36 v1 r/2 r/4 c4/16( b3) a3 f3 |
+%37 R re v1e |
+%38 v2 v2o r/2 c4/16 b3 a3 r b3 a3 f3 r |
+%39 R |
+%40 r/4 r/8 f3 a3 a3 f3 r |
+%41 R |
+%42 r/4 r/8 f3 a3 a3 f3 r |
+%43 R |
+%44 r/4 r/8 f3 a3 a3 f3 r |
+%45 a4/4' a4' a4' a4' |
+%46 g4/4' g4/8 r/16 f4/16~ f4/8 f#4 g4 r |
+%47 a4/4' g4' f4' e4/8. f4/16 |
+%48 rs r/4 r/8 c4' a4/16 a4 r f4 r/4 |
+%49 R |
+%50 r/4 r/8 c4' a4/16 a4 r f4 r/8 c4' |
+%51 e4/16 f4 r/8 r/4 r/2 |
+%52 v1 R*2 dbl |
+%54 r/2 r/4 c4/16( b3) a3 f3 |
+%55 R re v1e |
+%56 v2 v2o R |
+%57 r/2 r/4 r/8. e4/16~ |
+%58 e4/8 dn4 db4 c4 bn3/8. bb3/16~ b3/8 an3~ |
+%59 a3/8 ab3 g3 f#3 fn3/8. f#3/16~ f3/8 an3~ dbl |
+%60 K3 !sf a3/1 dbl |
+%61 @"Festa" "guitarra base" R*2 dbl |
+%63 e4/4 gn4/8 d4/4. g4/8 db4/8~ |
+%64 d4/4 gn4/8 cn4/4. <c4 a4>/8 <c#4 a#4>/8 |
+%65 cresc <d4 b4>/2. r/4 hp/ dbl |
+%66 "“Festa no gueto...”" R*4 dbl |
+%70 R*3 |
+%73 r/2 {3 d4/4 d4 d4 } |
+%74 R*3 |
+%77 r/2 r/16 a3/8' r/16 d4/8' r/8 |
+%78 R*3 dbl |
+%81 r/4 b3/16 c4 d4/8' r/8 b3/16 c4 d4 gn4 a4/8' |
+%82 r/4 a3/8. g3/2 r/16 |
+%83 r/4 c4/8. b3/2 r/16 |
+%84 r/4 e4/8. d4/2 r/16 |
+%85 g3/4 g3 a3 a3/8 a3/16 b3 |
+%86 d4/8 r r/4 r/2 |
+%87 R*3 |
+%90 cn4/4 b3 a3/8. a3/16 a3 d4/8 b3/16 |
+%91 d4/8' r d4/4D r/2 |
+%92 R*2 dbl |
+%94 r/2 r/4 r/8 a3/16 c4 |
+%95 d4/4D r/4 r/2 |
+%96 R*2 dbl |
+%98 cn4/4 b3 a3/8. a3/16 a3 d4/8 b3/16 |
+%99 d4/8' r d4/4D r/2 dbl |
+%100 R*2 dbl |
+%102 r/2 g4/4 a4 dbl |
+%103 K2 @"Sorte Grande" "bateria" R*12 dbl |
+%115 "“Poeira...”" R*7 dbl |
+%122 SEGNO "intro" r/2 d3/16 e3 f3 g3 a3 b3 c4 d4 |
+%123 e4/2 r/8 e4 r e4~ |
+%124 e4/2 r |
+%125 d4/2 r/8 d4 r d4~ |
+%126 d4/2 r |
+%127 e4/2 r/8 e4 r e4~ |
+%128 e4/2 r |
+%129 d4/2 r/8 d4 r d4~ "To Coda" dbl |
+%130 d4/2 r/8 a3/16 a3 b3 d4 r/8 dbl |
+%131 "“A minha sorte...”" R*8 dbl |
+%139 r/2 d4/8. c4/16 r/4 |
+%140 r/2 d4/8. c4/16 r/4 |
+%141 r/4 f4/8 d4' g4/8. f4/16 r/4 |
+%142 r/4 f4/8 d4' g4/8. f4/16 r/4 |
+%143 r/2 d4/8. c4/16 r/4 |
+%144 r/2 d4/8. c4/16 r/4 |
+%145 r/4 f4/8 d4' g4/8. f4/16 r/4 |
+%146 r/4 f4/8 d4' g4/8. f4/16 r/8 f4/8O |
+%147 R*8 |
+%155 rs "“Poeira...”" r/2 r/8 a3' r d4~ |
+%156 d4/4 b3/8' r r/2 |
+%157 r/2 r/8 b3' r d3~ |
+%158 d3/1 |
+%159 R*3 dbl |
+%162 v1 a3/16 a3 b3 d4 r/4 r/2 re v1e |
+%163 v2 v2o R |
+%164 e4/4. f4/4. g4/4~ |
+%165 g4/8 a4~ a4/4 e4/8 f4 g4 a4 |
+%166 d4/2 r/8 b3' r d3~ |
+%167 d3/1 |
+%168 R*2 |
+%170 "D.S. al Coda" R dbl |
+%171 CODA d4/2 f4/16 g4 f4 e4 d4 cn4 b3 a3 |
+%172 <g3 e4>/2~ <g3 e4>/8 <g3 b4> <f3 a4> <e3 g4>~ |
+%173 <e3 g4>/2. r/4 |
+%174 <e3 c4>/4. <f3 d4>/8~ <f3 d4>/2F fin

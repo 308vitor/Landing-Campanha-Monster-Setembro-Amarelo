@@ -1,0 +1,7 @@
+{"_": "O que está no PDF da banda e o .xml perdeu: número de vezes do retornelo (compasso da barra: vezes), segno, coda e para onde a barra volta.",
+ "Bate Lata": {"segno": "13", "coda": "97"},
+ "Medley É O Tchan": {"vezes": {"111": 4}},
+ "Medley Tik Tok": {"vezes": {"55": 4}},
+ "Praieiro": {"vezes": {"74": 4}},
+ "Samba Rock": {"volta_a": {"12": "5"}},
+ "Reggae Power": {"vezes": {"9": 4, "53": 4}}}

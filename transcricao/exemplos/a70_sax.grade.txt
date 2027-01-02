@@ -1,0 +1,35 @@
+title: Anos 70
+start: 0
+time: 4/4
+
+@part Sax tenor | clef=G2 | key=2 | transpose=-8,-14
+@"I Will Survive" "intro (piano)" r/1F dbl | R*7 dbl | R*8 |
+%16 rs r/8 !mf <d5 f#5>/8' r/16 <d5 f#5>/16 r/8 <d5 f#5>/8' r/8 r/4 |
+r/8 <b4 g5>/8' r/16 <b4 g5>/16 r/8 <b4 g5>/8' r/8 r/4 |
+%18 r/8 <c#5 e5>/8' r/16 <c#5 e5>/16 r/8 <c#5 e5>/8' r/8 r/4 |
+r/8 <c#5 f#5>/8' r/16 <c#5 f#5>/16 r/8 <c#5 f#5>/8' r/8 r/4 |
+r/8 <b4 f#5>/8' r/16 <b4 f#5>/16 r/8 <b4 f#5>/8' r/8 r/4 |
+r/8 <b4 e5>/8' r/16 <b4 e5>/16 r/8 <b4 e5>/8' r/8 r/4 |
+%22 r/8 <b4 e5>/8' r/16 <b4 e5>/16 r/8 <b4 e5>/8' r/8 r/4 |
+v1 r/8 <a#4 e5>/8' r/16 <a#4 e5>/16 r/8 <a#4 e5>/8' r/8 r/4 re v1e |
+v2 r/8 e5/8' r/16 e5/16 r/8 e5/8' r/8 r/4 v2e dbl |
+"solo (cordas)" R*8 dbl |
+%33 K5 @"Dancing Queen" !mf d5/2._ b4/4_ |
+e5/2. d5/16( c5/8') b4/16( |
+c5/8.) d5/16~ d5/8 d5/8~ d5/2~ |
+d5/2. dim r/4 hp/ |
+%37 !mf d5/2._ b4/4_ |
+e5/2. d5/16( c5/8') b4/16( |
+%39 c5/8.) d5/16>~ d5/8 d5/8>~ d5/4 c5/4> |
+d5/16>( c5/16 b4/8~ cresc b4/2.) hp/ dbl |
+%41 R*6 dbl |
+%47 r/2 r/4 f5/4_ |
+e5/2. d5/16( c5/8) b4/16( |
+c5/8.) d5/16~ d5/8 d5/8~ cresc d5/2~ |
+%50 d5/2. hp/ r/4 fin |
+%51 rs "verso" R |
+%52 !mf b5/16( g5) e5_ b5( g5) e5_ b5( g5) e5_ b5( g5) e5_ b5( g5) e5/8_ |
+%53 d5/4_' r/4 r/2 | R*4 |
+%58 v1 f4/8.> g4/16> r/8 g4/8>~ g4/2 re v1e |
+v2 f4/8.> g4/16> r/8 g4/8>~ g4/2 v2o |
+%60 R*2 dbl | R*8 dbl | "you can dance" R*5 dbl |
