@@ -163,6 +163,17 @@ Em acorde de três notas o alto dobra a melodia do trompete, para os dois saxes 
   Trompete ou flugelhorn com surdina tem pouca energia entre 1,4 e 4 kHz (uns 15 a 20 dB abaixo do aberto). Se os trompetes do naipe tocam outra linha ao mesmo tempo, é mais um músico e pede pauta própria.
 - **Flugelhorn**: lê em si♭ como o trompete; no Notion toca com o som do trompete (a surdina escrita não muda o som).
 
+### Revisão antes de entregar (acentos, ligaduras, durações, leitura)
+- Um sinal, um sentido: ponto = curta; `^` = curta e forte; `>` = forte com a duração cheia; traço = duração cheia sem acento. Nada na continuação de uma nota ligada, nem acento ou traço no meio de um arco.
+- Arco de expressão só entre notas de alturas diferentes. Duas notas iguais sob um arco leem como prolongamento: se há ataque, tirar o arco; se não há, escrever uma nota só.
+- Duração: medir onde o som acaba, não só onde começa. Nota que para antes da metade do valor vira valor menor com pausa, ou ponto. Conferir também se há mesmo um ataque em cada nota repetida.
+- Pausas juntas no maior valor que ainda mostra o tempo. Dinâmica só quando muda. Nota longa de acompanhamento precisa de lugar para respirar a cada 4 compassos, mais ou menos.
+- Quebra de linha no começo da frase ou da seção, sem cortar arco nem ligadura; linha cheia demais é dividida. Mudar a quebra pode fazer a dinâmica encostar num arco: rodar de novo a checagem de colisão.
+- As partes que tocam juntas têm as mesmas dinâmicas e articulações: comparar uma com a outra por programa.
+- Depois de mexer, comparar antes × depois nota a nota: a lista do que mudou tem de ser só o que se quis mudar.
+- No .notion, conferir notas **e** sinais (articulação, arco, dinâmica, crescendo) contra o original. O Notion exporta a dinâmica dentro da nota (`notations/dynamics`), não em `direction`.
+- No Drive, `update_file` não troca o conteúdo: subir o novo, conferir o tamanho e só então mandar o antigo (se foi criado por mim) para a lixeira. O link do arquivo muda; o da pasta, não.
+
 ### Base (piano, guitarra, baixo e bateria) e grade da banda inteira
 - Texto: `clef2=F4` abre a segunda pauta do piano e `&&` separa as mãos; `&` separa duas vozes na mesma pauta; `clef=P` é bateria
   (`bd sn hh ho hf rd cr t1 t2 t3`); `X` é cabeça em x (nota abafada) e `G` é nota-fantasma, entre parênteses. Guitarra e baixo levam `transpose=0,0,-1`.
