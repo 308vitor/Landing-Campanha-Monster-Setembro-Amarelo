@@ -260,6 +260,10 @@ Testado no aplicativo (Fender Notion 3.6, em português), abrindo, tocando e exp
 - **Corrigir um `.notion` pronto sem refazer a página**: o arquivo é uma fila de blocos (nome de 4 letras, tamanho, conteúdo). Texto de seção em `REHR`, texto solto em `TEXT`, altura em `NOTS`/`pith` e `TTIE`/`apch`
   (nota da escala x 100, mais 0 natural, 10 sustenido, 30 bemol; dó4 = 5000, sempre em som real). Cada pauta começa com `part`, número e quantidade de blocos: tirar um bloco sem baixar a quantidade corrompe o arquivo.
   Dá para trocar uma pauta inteira pela de outro documento, renumerando os `scjn`. Reabrir e comparar nota por nota sempre.
+- **Muitas grades de uma vez, sem arrumar a página na tela**: abrir o MusicXML, exportar `.notion` e ajustar o arquivo. Página em `LYCT` (um bloco para "Full Score", outro para "Parts"): `gyst`=`jazz` é a fonte, `tpht` o tamanho, `rtlf`/`mgrt`/`fptm`/`mgtp`/`mgbt` as margens em pontos, `sysp` o espaço entre sistemas, `mxms` o limite de compassos.
+  Nome sem o tom: `showInstrumentKey="0"` em `Score/instruments.xml`. Quebra de linha: `smsn`=`mdfn` no fim do `MKPT` do compasso (`msno`), só na primeira pauta.
+  Pausas juntas: `mnmr` em "Parts"; só vale na visão de parte, na grade o aplicativo ignora. Nome do documento em `DOCU`/`ifti`.
+  Abrir uma cópia com nome curto e sem acento: com nome longo ou acentuado a exportação falha.
 - **Onde mora o tom do instrumento no `.notion`**: não basta o bloco `INCT`. O pacote embutido (`PCKL`, um zip) tem `Score/instruments.xml` com `builtInInstrument`, `soundingPitch`, `soundingOctave` e `soundingDirection`; é dali que o aplicativo lê a transposição. Trocou flauta por flugelhorn, troque os dois.
 - **Ligadura de duração (`TTIE`) vem antes das notas do compasso**, não ao lado da nota. Ela pertence à nota do mesmo trecho (entre dois `MKPT`) que começa na posição `rhcn/rhdv` dela e tem a mesma altura. Mudar a nota sem mudar a ligadura faz a ligadura sumir.
 - **Mudar a grafia no `.notion` só nas notas que mudaram no MusicXML**, comparando as duas versões nota por nota: trocar todo si♯/mi♯ estraga as passagens em que eles estão na clave (dó♯ maior).
